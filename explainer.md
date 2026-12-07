@@ -17,7 +17,7 @@
 - [Introduction](#introduction)
   - [Non-goals](#non-goals)
   - [MOLE Dependency](#mole-dependency)
-- [How to hold it...](#how-to-hold-it)
+- [How to hold it](#how-to-hold-it)
   - [as an Anchor](#as-an-anchor)
   - [as a Moderator](#as-a-moderator)
   - [Constraints](#constraints)
