@@ -15,14 +15,11 @@
 <!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
 
 - [Introduction](#introduction)
-  - [More practically, from where the user sits](#more-practically-from-where-the-user-sits)
   - [Non-goals](#non-goals)
   - [MOLE Dependency](#mole-dependency)
-- [How does this work?](#how-does-this-work)
-  - [Anchor endorsement](#anchor-endorsement)
-  - [Moderator use](#moderator-use)
-  - [Moderator use, per resource](#moderator-use-per-resource)
-  - [Mapping the architecture onto the Web](#mapping-the-architecture-onto-the-web)
+- [How to hold it...](#how-to-hold-it)
+  - [as an Anchor](#as-an-anchor)
+  - [as a Moderator](#as-a-moderator)
   - [Constraints](#constraints)
     - [What the cryptography gives us](#what-the-cryptography-gives-us)
     - [Moderator restrictions](#moderator-restrictions)
@@ -55,39 +52,24 @@ which is an attempt to solve the
 [PACT problem statement](https://github.com/antifraudcg/proposals/issues/22),
 from the W3C Anti-Fraud CG.
 
-When a user visits a site that is confident the user is genuine, that site may
-_endorse_ that user. Later, when the user visits a different site for the first
-time, the user may redeem their endorsement with a service that the site uses
-for access control, called a _moderator_. The user proves that they (1) were
-endorsed by one of a trusted set of sites and (2) is following a policy set
-between the moderator and site, like a rate limit.
+Moderated Endorsements provide anti-abuse providers, which we will call
+_moderators_, two tools to be used in concert
 
-### More practically, from where the user sits
+1. *Endorsements*: Any site may endorse a client. However, the moderator may
+only redeem an endorsement as a proof that 1-of-N anchors has endorsed the
+client and the set of N anchors a moderator may use is restricted, as discussed
+[below](#anchor-set-policies).
+2. *Anonymous Tokens*: A moderator has access to a single unsigned integer,
+shared across privacy boundaries. However, the moderator cannot read the state
+directly, instead being constrained to requesting and receiving proofs that it
+is over a given value and adding a given value to it. The frequency of proof
+access is also restricted, as discussed [below](#moderator-restrictions).
 
-Suppose I'm a user browsing the web and I come to a website that is
-uncertain whether my traffic is from a person using their website or a bot
-scraping content. Even after invasive browser fingerprinting and IP reputation
-are considered, a site may not be certain. Currently on the Web, one common
-next step is for the website to make me or my computer do some work, in the
-hopes that this proves too expensive for abusive traffic at scale. This wastes
-the time and energy of the odd unclassified user. It gets worse if I'm
-misclassified as a bot; the site could block me entirely or degrade service
-to an agonizing pace.
-
-All of this falls out of a site doing its best to sort out abusive traffic.
-This proposal suggests an additional signal sites could use to identify traffic
-that is more likely to be non-abusive.
-
-Imagine if one of the sites I've already visited could endorse me as
-not being abusive to the site that might otherwise issue a challenge. Email
-providers, paid VPN providers, or any site with an account system would have
-some degree of belief in my good behavior. Taking it a step further, imagine the
-site I'm visiting trusts a collection of different endorsements that cover
-quite a few users, e.g. all webmail providers. Even better yet, we can imagine
-that the site I'm visiting can't tell which site a given endorsement comes from,
-even though it knows my endorsement is from one of them. Finally, imagine that
-the site I'm visiting could coordinate with others to share a rate-limit
-without linking my identity between sites.
+This is inarguably a weakening of the Web's privacy model. However, it is done
+in a constrained manner as a harm-reduction strategy to support the user's
+experience while browsing with stronger privacy enhancing tools, like VPNs,
+ephemeral browsing sessions, and anti-fingerprinting techniques. And it does
+this while maintaining an open anti-abuse ecosystem.
 
 ### Non-goals
 
@@ -98,8 +80,8 @@ worse.
 
 The aim of this work is to **not**:
 
-- Create a load-bearing requirement to have an account at a website to browse
-  the Web
+- Create a load-bearing requirement to have an account at one of a few
+  particular website to browse the Web
 - Allow any new exchange of information from the OS to the website
 - Incentivize more centralization than already exists in anti-abuse providers
 - Create a new vector for cross-site tracking
@@ -109,180 +91,65 @@ The aim of this work is to **not**:
 This approach builds on the
 [MOLE Architecture](https://moderation-of-unlinkable-endorsements.github.io/internet-drafts/draft-jms-mole-architecture.html),
 though the work there isn't yet final. Its
-[new protocols](https://moderation-of-unlinkable-endorsements.github.io/internet-drafts/draft-jms-mole-protocols.html)
-are needed to communicate only the information we want with our messages and the
 [HTTP transport](https://moderation-of-unlinkable-endorsements.github.io/internet-drafts/draft-jms-mole-http-transport.html)
-gives us the language needed for us to send those messages between clients and
-servers.
+describes the messages the client sends at the network level.
 
-Even though it is early, there is enough structure there to make it worth
-discussing the deployment-specific considerations that will have to be made if
-MOLE is to make its way into user agents.
+This explainer describes a particular deployment of MOLE, with constraints to
+suit the open Web, and layers on top of the HTTP transport to describing how
+the network requests are initiated by a website.
 
-## How does this work?
+## How to hold it...
 
-The benefit of Moderated Endorsements is that it allows us to share information
-across sites. To explore it fully, we therefore have to imagine a few sites
-willing to work together.
+There are two different roles a site can take while interacting with this
+feature: anchor or moderator.
 
-- Site F, where a user is visiting for the first time and wants to take some
-    more expensive action, like posting a comment or searching a database
-    repeatedly. They want to mitigate abuse while minimizing friction for
-    new and returning users.
-- Service M, who manages abuse mitigation for Site F. Right now they
-    initially fingerprint a user and if they are suspicious of that
-    fingerprint's activity they force the client to complete some contrived
-    busywork. This may be same-site or cross-site to Site F.
-- Site A, where a user both has an account on and has a history of normal use.
-    They, like everyone, dislike CAPTCHAs and want their users to see fewer
-    in their life.
+### as an Anchor
 
-### Anchor endorsement
+The anchor's only action is to endorse the client. That means including this in
+its `<head>`:
 
-Taking actors from our example, Site A decides that our user is trustworthy.
-They can represent this by directing the user agent to claim an _endorsement_.
-The user agent performs an exchange with Site A's server and stores some state
-for this. See [below](#anchor-semantics)  for more detail on what semantics
-this may carry.
-
-When a user agent sends a credentialed request in the toplevel context to
-an origin shared with an Anchor, it checks its store of endorsements.
-If it does not already have an endorsement for the Anchor, it attaches the
-header `Want-Endorsement: Mole` to the outbound request.
-
-If the Anchor is willing to grant the user agent a new endorsement and observes
-this header, it begins the the endorsement flow by responding to this request
-with a
-`WWW-Authenticate: Mole endorse="...", realm="anchor"` header, consistent with
-[MOLE HTTP Transport Section-6.1](https://moderation-of-unlinkable-endorsements.github.io/internet-drafts/draft-jms-mole-http-transport.html#section-6.1).
-
-After the navigation is committed, it asynchronously executes the exchange
-protocol outlined above, separately from any subsequent client-side navigation
-or fetches, in a series of POST requests.
-Any endorsement received in response is stored, keyed by the Origin of
-the Anchor that triggered the request.
-
-If during that process the Anchor determines that the user agent has exceeded
-its endorsement quota for the epoch, it may either omit the challenge header
-above in the initial request, or return a 429 error code in response.
-
-### Moderator use
-
-Some time later, our user is visiting Site F and as part of their normal
-actions trigger an anti-abuse check. Site F fetches some resources from
-Service M, either as scripts or an iframe, and as part of their bot-or-not
-confidence calculation, decides that anchor endorsement would be useful. Service
-M declares a set of anchors that it trusts equally and asks the user agent to
-provide a proof of endorsement from one of those anchors.
-
-Again, this could be done in a few ways. This may occur on the initial navigation,
-where the Moderator sends a `WWW-Authenticate: Mole challenge="<...>", realm="moderator"`
-along with the response. In this case, if it's OK to handle the request
-asynchronously, the Moderator may return a `200` status along with the
-content the client was expecting for that URL. In this case, the rest of
-the exchange happens asynchronously. If a `401` is received, the exchange proceeds
-synchronously, blocking the navigation until it completes.
-
-To successfully handle the `WWW-Authenticate: Mole` challenge, the user agent
-will need a credential from Service M. These credentials are stored keyed by the
-Origin that Service M uses to host its Moderator service, so it can be reused
-across sites.
-
-If the user agent hasn't already used Service M, it will have to get a
-credential from it at this point. This is done through some request to
-Service M while providing a proof that you have an endorsement from one of the
-anchors it trusts. Critically, this doesn't reveal which anchor endorsed the
-user, just that one of them did.
-
-With a credential from Service M in hand, the user agent presents its
-credential by re-fetching the URL provided with a
-`Authorization: Mole presentation="<credential-presentation>"` request
-header, or whatever is finalized in the [transport definition.](https://moderation-of-unlinkable-endorsements.github.io/internet-drafts/draft-jms-mole-http-transport.html).
-The moderator can prove that the presentation is valid and determines
-how it wants to update the associated state of the credential. If the Moderator
-wishes to withhold the credential for some time to observe the behavior of the
-client before delivering a verdict, it can return a deferred update providing a
-URI with which to call back with the presentation session handle when the
-client wants the credential refunded.
-This may happen when the user agent navigates away from all pages handled by
-the Moderator, before the user agent restarts, or just after some time-out,
-potentially with a hint for a minimum poll interval in the
-server's deferred-update response or as part of the registered configuration.
-
-The user agent uses the response from the moderator to update the credential state
-and stores it, replacing the existing credential's value
-
-A successful authorization can be associated with a cookie present in the same
-exchange to create a persistent indication that the current user agent is the
-same one that previously authenticated.
-
-### Moderator use, per resource
-
-The previous section allows the Mole authentication scheme to be processed on
-very few requests. One simple expansion is to allow this processing on the
-specific requests that are for expensive resources.
-
-This can be done for scripts
-by adding an additional instance property to
-[RequestInit](https://fetch.spec.whatwg.org/#requestinit) that flags the
-requests' participation: `moderated`, so that the following call would
-participate in the MOLE authentication scheme: `fetch("/expensive",
-{moderated: true})`.
-
-Similarly, a `moderated` attribute could be applied to media elements, form
-elements, frame elements, or even link elements to empower their fetches.
-
-### Mapping the architecture onto the Web
-
-The [MOLE Architecture](https://moderation-of-unlinkable-endorsements.github.io/internet-drafts/draft-jms-mole-architecture.html),
-defines interactions between Moderators,  Anchors, and Clients. We make the
-important distinction that in a Web deployment, the only component that makes
-up the Client is the user agent itself: not the websites. The user agent
-controls the flow of information out of the user's credential store. Site F is
-part of the Moderator.
-
-Even though Sites is composed of a server-side
-and client-side component, both are isolated from the information of the
-user agent's credential store. The client-side component of Site A needs to be
-viewed with caution: because it is executing within the sandbox of the
-user agent, its actions should not be trusted more than the Client's by Site A's
-server-side.
-
-Another important distinction arises between the Moderator's subcomponents:
-only the Moderator's own servers are able to validate a presentation from the
-Client (assuming the
-[ACT credential protocol](https://moderation-of-unlinkable-endorsements.github.io/internet-drafts/draft-jms-mole-protocols.html#name-anonymous-credit-tokens-act).
-This combines with the untrusted nature of the Site's client-side
-component to impose a requirement: the presentation response from the Moderator
-must be handled directly by the server-side component of the Site.
-
-This makes the presentation flow look a bit more complicated than the
-architecture document lets on:
-
-```mermaid
-sequenceDiagram
-    box Client
-    participant U as User Agent
-    end
-    box Moderator
-    participant CS as Site (client-side)
-    participant SS as Site (server-side)
-    participant M as Moderator Service
-    end
-
-    CS->>U: Invoke a participating Fetch
-    U->>SS: GET /foo
-    SS->>U: 401, WWW-Authenticate: Mole <challenge>
-    U->>SS: GET /foo, Authorization: Mole <presentation>
-    SS->>M: GET /presentation, Authorization: Mole <presentation>
-    M->>SS: 200, Mole-Credential: update="<optional-credential-update>"
-    SS->>U: 200, Mole-Credential: update="<optional-credential-update>", Set-Cookie: <token>
-    U->>U: Update credential
-    U->>CS: Response(200)
+```html
+<link rel="client-endorsement" href="/mole/api/endorse">
 ```
 
-The request flows from web content, through the browser, to the site's own
-servers, on to a specialized moderator service's servers, and back.
+This fires off a request to the provided link that will participate in a [MOLE
+HTTP Grant](https://moderation-of-unlinkable-endorsements.github.io/internet-drafts/draft-jms-mole-http-transport.html#name-grant).
+If a site cares about the response, it may register a load listener and inspect
+the response.
+
+### as a Moderator
+
+The HTTP transport is defined such that _any_ request can initiate a request to
+a third-party moderator. This is a bit too flexible because of restrictions we
+place on sites, discussed [below](#anchor-set-policies). Instead, we only allow
+requests initiated in same-origin contexts, or where a new
+[policy-controlled feature](https://w3c.github.io/webappsec-permissions-policy/#features)
+"moderated-endorsement" is used to opt-in. When a site wants to use a
+moderator, it simply sends the correct headers from the server to initiate the
+[MOLE HTTP Presentation](https://moderation-of-unlinkable-endorsements.github.io/internet-drafts/draft-jms-mole-http-transport.html#name-presentation). 
+No client-side changes are necessary.
+
+However, if the site wants to enable an iframe to use
+a moderator, it may do so by adding the appropriate permission policy to the
+frame, like so:
+
+```html
+<iframe allow="moderated-endorsement 'src'" src="https://example.com/embed">
+</iframe>
+```
+
+The site may also declare which moderator it will use, so that unauthorized
+moderation attempts will fail. This can be done with a different tag in the
+`<head>`:
+
+```html
+<link rel="endorsement-moderator" href="/mole/api/redeem">
+```
+
+The hardest part of using Moderated Endorsements will be dealing with the 
+constraints we place on the system to preserve the user's privacy and 
+facilitate openness. Moderators should fear each of these constraints as 
+a bit of a sharp edge.
 
 ### Constraints
 
@@ -304,6 +171,9 @@ only learns that one of the anchors in the set it advertised to the client
 did.
 
 #### Moderator restrictions
+
+<!-- TODO: we must also talk about how frequently the site can get a proof -->
+<!-- TODO: we must also talk about locking observed state across sites -->
 
 Each Site should be restricted to some small number of moderators.
 This prevents a site from using the states of several credentials as a
@@ -429,9 +299,8 @@ TODO: Flesh this out
 - PVT
 - PST
 - Enable the Authentication mechanism on all fetches
-- Direct Client-Moderator communication, requiring a Site-verifiable Moderator
-  validation record
-- More detail in the web API call to cut out the first round trip to the Site
+- Only where permitted by attribute?
+- Javascript API
 
 ## Accessibility, Internationalization, Privacy, and Security Considerations
 
