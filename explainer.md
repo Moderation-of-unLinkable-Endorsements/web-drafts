@@ -55,11 +55,11 @@ from the W3C Anti-Fraud CG.
 Moderated Endorsements provide anti-abuse providers, which we will call
 _moderators_, two tools to be used in concert
 
-1. *Endorsements*: Any site may endorse a client. However, the moderator may
+1. _Endorsements_: Any site may endorse a client. However, the moderator may
 only redeem an endorsement as a proof that 1-of-N anchors has endorsed the
 client and the set of N anchors a moderator may use is restricted, as discussed
 [below](#anchor-set-policies).
-2. *Anonymous Tokens*: A moderator has access to a single unsigned integer,
+2. _Anonymous Tokens_: A moderator has access to a single unsigned integer,
 shared across privacy boundaries. However, the moderator cannot read the state
 directly, instead being constrained to requesting and receiving proofs that it
 is over a given value and adding a given value to it. The frequency of proof
@@ -98,7 +98,7 @@ This explainer describes a particular deployment of MOLE, with constraints to
 suit the open Web, and layers on top of the HTTP transport to describing how
 the network requests are initiated by a website.
 
-## How to hold it...
+## How to hold it
 
 There are two different roles a site can take while interacting with this
 feature: anchor or moderator.
@@ -126,7 +126,7 @@ requests initiated in same-origin contexts, or where a new
 [policy-controlled feature](https://w3c.github.io/webappsec-permissions-policy/#features)
 "moderated-endorsement" is used to opt-in. When a site wants to use a
 moderator, it simply sends the correct headers from the server to initiate the
-[MOLE HTTP Presentation](https://moderation-of-unlinkable-endorsements.github.io/internet-drafts/draft-jms-mole-http-transport.html#name-presentation). 
+[MOLE HTTP Presentation](https://moderation-of-unlinkable-endorsements.github.io/internet-drafts/draft-jms-mole-http-transport.html#name-presentation).
 No client-side changes are necessary.
 
 However, if the site wants to enable an iframe to use
@@ -146,9 +146,9 @@ moderation attempts will fail. This can be done with a different tag in the
 <link rel="endorsement-moderator" href="/mole/api/redeem">
 ```
 
-The hardest part of using Moderated Endorsements will be dealing with the 
-constraints we place on the system to preserve the user's privacy and 
-facilitate openness. Moderators should fear each of these constraints as 
+The hardest part of using Moderated Endorsements will be dealing with the
+constraints we place on the system to preserve the user's privacy and
+facilitate openness. Moderators should fear each of these constraints as
 a bit of a sharp edge.
 
 ### Constraints
