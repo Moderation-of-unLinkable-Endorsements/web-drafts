@@ -114,8 +114,13 @@ its `<head>`:
 
 This fires off a request to the provided link that will participate in a [MOLE
 HTTP Grant](https://moderation-of-unlinkable-endorsements.github.io/internet-drafts/draft-jms-mole-http-transport.html#name-grant).
-If a site cares about the response, it may register a load listener and inspect
-the response.
+The `load` event fires once the user agent holds an endorsement from this
+anchor; `error` fires if the grant exchange fails.
+
+The link is only processed in documents that are same-origin with all of their
+ancestors. Unlike the moderator's policy-controlled feature below, this cannot
+be delegated to a cross-origin frame, so an embedded third party cannot endorse
+the visitors of every site that embeds it.
 
 ### as a Moderator
 
@@ -124,12 +129,21 @@ a third-party moderator. This is a bit too flexible because of restrictions we
 place on sites, discussed [below](#anchor-set-policies). Instead, we only allow
 requests initiated in same-origin contexts, or where a new
 [policy-controlled feature](https://w3c.github.io/webappsec-permissions-policy/#features)
-"moderated-endorsement" is used to opt-in. When a site wants to use a
-moderator, it simply sends the correct headers from the server to initiate the
+"moderated-endorsement" is used to opt-in. This check applies to the context
+that initiated the request, not to the request's URL, so a permitted context
+may still use a moderator hosted on a third-party origin. When a site wants to
+use a moderator, it simply sends the correct headers from the server to
+initiate the
 [MOLE HTTP Presentation](https://moderation-of-unlinkable-endorsements.github.io/internet-drafts/draft-jms-mole-http-transport.html#name-presentation).
 No client-side changes are necessary.
 
-However, if the site wants to enable an iframe to use
+When the server issues a challenge on a `401` response, it is answered before
+the response is delivered by repeating the request with a presentation. A
+challenge on other responses are performed asynchronously. The response is
+delivered as usual, and the user agent performs the presentation, processing
+the credential update and not repeating the successful request.
+
+If the site wants to enable an iframe to use
 a moderator, it may do so by adding the appropriate permission policy to the
 frame, like so:
 
