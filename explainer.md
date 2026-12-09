@@ -31,9 +31,12 @@
     - [Navigational tracking](#navigational-tracking)
     - [Embedded content, workers, and miscellania](#embedded-content-workers-and-miscellania)
 - [Alternatives Considered](#alternatives-considered)
+  - [Various Privacy Pass schemes](#various-privacy-pass-schemes)
+  - [Zero Web Surface](#zero-web-surface)
+  - [Javascript API](#javascript-api)
 - [Accessibility, Internationalization, Privacy, and Security Considerations](#accessibility-internationalization-privacy-and-security-considerations)
 - [Stakeholder Feedback](#stakeholder-feedback)
-- [References & Acknowledgments](#references--acknowledgments)
+- [Acknowledgments](#acknowledgments)
 
 <!-- END doctoc generated TOC please keep comment here to allow auto update -->
 
@@ -293,31 +296,50 @@ Moderated Endorsements in those cases.
 
 ## Alternatives Considered
 
-TODO: Flesh this out
+### Various Privacy Pass schemes
 
-- PAT
-- PVT
-- PST
-- Enable the Authentication mechanism on all fetches
-- Only where permitted by attribute?
-- Javascript API
+[Private Access Tokens](https://datatracker.ietf.org/doc/html/draft-private-access-tokens)
+are a deployment of Privacy Pass in which the attester is the hardware provider
+(in practice, Apple). This does not meet our bar for an open solution that all
+clients could implement.
+
+[Private State Tokens](https://github.com/WICG/trust-token-api) are a
+deployment of Privacy Pass where any site may act as the attester. While
+somewhat open, this still allows sites to easily build a dependency on a single
+gatekeeper. User privacy is also negatively impacted.
+
+[Private Verification Tokens](https://github.com/explainers-by-googlers/private-verification-tokens)
+attempt to tackle a much smaller scope of the first few loads in an ephemeral
+browsing session. This is much less impact than is available to this API.
+
+### Zero Web Surface
+
+One may wonder why have a web surface at all! Well, the few bits we've added
+make it possible for a site to control who its moderator is while still loading
+third-party resources and allow the website itself to initiate enorsement when
+it believes the user is worthy of that endorsement.
+
+### Javascript API
+
+One may also wonder why we bother with this HTML nonsense when we have script
+APIs to create. Well, the link-tag-as-control allows the site to lock the
+moderator before fetching any resources, even before the script context spins
+up. The endorsement half was simply created to match.
 
 ## Accessibility, Internationalization, Privacy, and Security Considerations
 
-TODO: Flesh this out
+There are no accessibility or internationalization concerns that we can sense.
 
-- The whole thing is kind of a privacy discussion.
-- No web-security, a11y, i18n considerations
-- talk about how the security considerations from the architecture are addressed
+This API is designed to allow a cross site leak, which has security and privacy
+implications. We discuss precisely how that leak is limited in the
+[Constraints](#constraints) section.
 
 ## Stakeholder Feedback
 
-TODO: Issue template here
+If you wish to provide feedback, support, or disapproval, please
+[file an issue](https://github.com/Moderation-of-unLinkable-Endorsements/web-drafts/issues/new).
 
-- link to file issue for feedback, support, or disapproval
+## Acknowledgments
 
-## References & Acknowledgments
-
-TODO: Fill this in
-
-- TK, many
+Thank you to all of the folks working on MOLE at the IETF and the kind folks
+that built `<link rel="prefetch">` and the Permissions Policy.
