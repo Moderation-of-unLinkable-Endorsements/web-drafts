@@ -117,10 +117,9 @@ HTTP Grant](https://moderation-of-unlinkable-endorsements.github.io/internet-dra
 The `load` event fires once the user agent holds an endorsement from this
 anchor; `error` fires if the grant exchange fails.
 
-The link is only processed in documents that are same-origin with all of their
-ancestors. Unlike the moderator's policy-controlled feature below, this cannot
-be delegated to a cross-origin frame, so an embedded third party cannot endorse
-the visitors of every site that embeds it.
+Cross-site anchor endorsement resources should not to rely upon unrestricted
+cookies access while endorsing their clients, as this may cause failures on
+browsers that place restrictions on third-party cookies.
 
 ### as a Moderator
 
