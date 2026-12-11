@@ -21,19 +21,30 @@
   - [as an Anchor](#as-an-anchor)
   - [as a Moderator](#as-a-moderator)
   - [Constraints](#constraints)
-    - [What the cryptography gives us](#what-the-cryptography-gives-us)
-    - [Moderator restrictions](#moderator-restrictions)
-    - [Anchor set policies](#anchor-set-policies)
-    - [Randomly injected failure](#randomly-injected-failure)
-    - [Anchor semantics](#anchor-semantics)
-    - [Partitioning, or the lack thereof](#partitioning-or-the-lack-thereof)
-    - [Feedback about anchors](#feedback-about-anchors)
-    - [Navigational tracking](#navigational-tracking)
-    - [Embedded content, workers, and miscellania](#embedded-content-workers-and-miscellania)
+    - [Anchor-Moderator context separation](#anchor-moderator-context-separation)
+      - [Minimum anchor set coverage](#minimum-anchor-set-coverage)
+      - [Hold back of anonymous token presentations](#hold-back-of-anonymous-token-presentations)
+      - [Minimum endorsement lifetimes](#minimum-endorsement-lifetimes)
+    - [Moderator-Moderator context separation](#moderator-moderator-context-separation)
+      - [Lock observed anonymous tokens for some time, per context](#lock-observed-anonymous-tokens-for-some-time-per-context)
+      - [Limit total anonymous token read frequency, per context](#limit-total-anonymous-token-read-frequency-per-context)
+      - [Use globally consistent Moderator presentation parameters](#use-globally-consistent-moderator-presentation-parameters)
+      - [Initial value of anonymous tokens must be uniform](#initial-value-of-anonymous-tokens-must-be-uniform)
+    - [Limited information accumulation](#limited-information-accumulation)
+      - [Rate-limited anchor set changes, moderator changes, and anonymous token uses](#rate-limited-anchor-set-changes-moderator-changes-and-anonymous-token-uses)
+      - [User activation to use an anonymous token](#user-activation-to-use-an-anonymous-token)
+    - [Anchor-Anchor context separation](#anchor-anchor-context-separation)
+      - [Anchor endorsement is a write-only operation](#anchor-endorsement-is-a-write-only-operation)
+    - [Openness of the Web](#openness-of-the-web)
+      - [To count for coverage, an anchor must be open](#to-count-for-coverage-an-anchor-must-be-open)
+      - [High anchor set coverage threshold](#high-anchor-set-coverage-threshold)
+      - [Anchor hold backs](#anchor-hold-backs)
+    - [Anchor quality](#anchor-quality)
+      - [Feedback mechanism](#feedback-mechanism)
 - [Alternatives Considered](#alternatives-considered)
   - [Various Privacy Pass schemes](#various-privacy-pass-schemes)
   - [Zero Web Surface](#zero-web-surface)
-  - [Javascript API](#javascript-api)
+  - [JavaScript API](#javascript-api)
 - [Accessibility, Internationalization, Privacy, and Security Considerations](#accessibility-internationalization-privacy-and-security-considerations)
 - [Stakeholder Feedback](#stakeholder-feedback)
 - [Acknowledgments](#acknowledgments)
@@ -60,13 +71,15 @@ _moderators_, two tools to be used in concert
 
 1. _Endorsements_: Any site may endorse a client. However, the moderator may
 only redeem an endorsement as a proof that 1-of-N anchors has endorsed the
-client and the set of N anchors a moderator may use is restricted, as discussed
-[below](#anchor-set-policies).
-2. _Anonymous Tokens_: A moderator has access to a single unsigned integer,
+client and the set of N anchors a moderator may use is restricted, as
+[discussed](#minimum-anchor-set-coverage)
+[below](#to-count-for-coverage-an-anchor-must-be-open).
+2. _Anonymous Tokens_: A moderator has access to a set of unsigned integers,
 shared across privacy boundaries. However, the moderator cannot read the state
-directly, instead being constrained to requesting and receiving proofs that it
-is over a given value and adding a given value to it. The frequency of proof
-access is also restricted, as discussed [below](#moderator-restrictions).
+directly, instead being constrained to requesting and receiving proofs that
+any of the integers are over a given value and adding a given value to it.
+The frequency of proof access is also restricted, as discussed
+[below](#moderator-moderator-context-separation).
 
 This is inarguably a weakening of the Web's privacy model. However, it is done
 in a constrained manner as a harm-reduction strategy to support the user's
@@ -128,8 +141,8 @@ browsers that place restrictions on third-party cookies.
 
 The HTTP transport is defined such that _any_ request can initiate a request to
 a third-party moderator. This is a bit too flexible because of restrictions we
-place on sites, discussed [below](#anchor-set-policies). Instead, we only allow
-requests initiated in same-origin contexts, or where a new
+place on sites, discussed [below](#limited-information-accumulation). Instead,
+we only allow requests initiated in same-origin contexts, or where a new
 [policy-controlled feature](https://w3c.github.io/webappsec-permissions-policy/#features)
 "moderated-endorsement" is used to opt-in. This check applies to the context
 that initiated the request, not to the request's URL, so a permitted context
@@ -143,7 +156,7 @@ When the server issues a challenge on a `401` response, it is answered before
 the response is delivered by repeating the request with a presentation. A
 challenge on other responses are performed asynchronously. The response is
 delivered as usual, and the user agent performs the presentation, processing
-the credential update and not repeating the successful request.
+the token update and not repeating the successful request.
 
 If the site wants to enable an iframe to use
 a moderator, it may do so by adding the appropriate permission policy to the
@@ -170,98 +183,189 @@ a bit of a sharp edge.
 ### Constraints
 
 Now, the hard part: constraining the system to meet our non-goal requirements.
+This section is split by what property we are trying to provide, enumerating
+the restrictions we will add to preserve it and motivating attacks for those
+restrictions.
 
-#### What the cryptography gives us
+#### Anchor-Moderator context separation
 
-Fortunately, MOLE builds on cryptography that gives us useful privacy
-properties to build on.
+When a moderator issues an anonymous token, it must necessarily gain knowledge
+about the client's endorsements. The cryptography used restricts this to
+knowledge that 1-of-N anchors endorsed the client. However, the moderator
+decides that set of N anchors. Therefore, we must still be careful to not leak
+too much information to the moderator about what Anchors have endorsed our
+client.
 
-First, presentations of a credential are unlinkable to their past updates. For
-our deployment, this means that if the only information crossing a boundary is
-a presentation from the user agent, then the moderator does not learn where
-that credential has been used before.
+##### Minimum anchor set coverage
 
-Second, when a client provides a proof of an anchor's endorsement to a
-moderator, the moderator does not learn which anchor endorsed the client. It
-only learns that one of the anchors in the set it advertised to the client
-did.
+Consider an anchor set of size 1. If the client proves that they have an
+endorsement from that anchor set, then they have shown to the moderator that
+they were endorsed by the only anchor in the set. Similarly, if the Anchor set
+has 1 Anchor with real users and many other anchors that have no users, the
+effect is the same. Clients will have to restrict the anchor sets such that
+an endorsement by that set does not reveal the client has a particular anchor's
+endorsement. The details of this restriction are left for clients to agree to
+later, however a majority of users with more than one supported endorsement
+would be a reasonable place to start discussion.
 
-#### Moderator restrictions
+##### Hold back of anonymous token presentations
 
-<!-- TODO: we must also talk about how frequently the site can get a proof -->
-<!-- TODO: we must also talk about locking observed state across sites -->
+If an anchor set covers 99.9% of clients, then being unable to present an
+endorsement from that set is highly identifying. To mitigate this, clients will
+hold back a small fraction, say 5%, of moderator contexts as being unable to
+use anonymous tokens.
 
-Each Site should be restricted to some small number of moderators.
-This prevents a site from using the states of several credentials as a
-high-entropy cross-site tracking signal. This allows Sites to test
-compare the effectiveness of multiple moderators. If a clean break is
-necessary, for instance if a moderator discontinues service, the Site may
-reset its storage using the `Clear-Site-Data` header in order to use a
-different moderator.
+##### Minimum endorsement lifetimes
 
-This restriction is necessary even if multiple moderators use the same set of
-anchors; if one of the moderators is only used on one other site, the
-presence of a credential from that moderator would let the site operator
-know that the user has visited that other site. With a sufficient number of
-moderators, a malicious network of colluding sites could identify a user.
+If a moderator and anchor collaborated, they could use endorsement with very
+short lifetimes and their redemption to create anonymous tokens as a channel to
+communicate across origins. Rapidly repeating this becomes a cross-site leak of
+data. To mitigate this, we can set endorsement lifetimes to a minimum
+value, on the order of days.
 
-This limitation may be handled differently by distinct user agents, or as
-a user preference, with the caveat that it may lead to the user being
-presented with more CAPTCHA or similar challenges on sites which expect more
-moderator signals to be available.
+#### Moderator-Moderator context separation
 
-#### Anchor set policies
+Similar to endorsements, the anonymous token state is information that is
+designed to cross information boundaries in the browser. While the
+presentations themselves can not be linked between contexts, observation that
+an available value is over a threshold does leak information.
 
-Each moderator picks which anchors it roots a client's reputation in. The
-composition of this set is critical to the privacy and centralization
-properties of the system. A few user-agent-enforced rules help guide it to an
-acceptable state. The numbers below are reasonable starting points and would
-require careful consideration.
+##### Lock observed anonymous tokens for some time, per context
 
-First, at least 50% of user agents must hold endorsements from more than one
-anchor in the set. This ensures that the system does not rely on a single
-anchor, and that holding an endorsement from the set does not reliably reveal
-an endorsement from any particular anchor.
+Consider a moderator that stores a unique value in every anonymous token. They
+could then test if the value is over every possible value, descending. Once
+they reach the client's value they stop since they know the precise client they
+are seeing. The client will have to lock each anonymous token that is tested
+for some amount of time, e.g. a day. A token has been tested if it is
+presented, it is the largest available during a failed presentation, or it is
+not available during a presentation because it is in the midst of a transaction
+in another context.
 
-Second, a moderator must present each client with at most 2 different anchor
-sets within any 6-month period. This allows iteration and experimentation
-without rapidly accruing information about each user's endorsements.
+##### Limit total anonymous token read frequency, per context
 
-#### Randomly injected failure
+Consider a moderator that gives a different number of anonymous tokens to each
+client. Then, on each new site, the moderator has the client present all of its
+anonymous tokens until they fail because they have been locked. A client will
+have to restrict the rate of presentations allowed to a reasonable rate,
+e.g. no more than 5 per day. Alternatively, we could require the moderator
+offer a consistent number of anonymous tokens to its clients.
 
-This system should not be relied upon as the sole signal of user quality.
-Moreover, users who lack endorsements from an extremely popular anchor should
-not be easy to identify. To those ends, user agents should withhold an
-anchor's endorsement from a site with a small probability, e.g. 5%. Together
-with the anchor set policies, this lets us compute differential privacy
-guarantees for the information a site gains about a user's endorsement or
-non-endorsement by any given anchor.
+##### Use globally consistent Moderator presentation parameters
 
-#### Anchor semantics
+A moderator could offer each client different configurations, e.g. key
+material, to create uniquely identifying information that is outside of the
+anonymous token itself, but is presented alongside it. To mitigate this,
+clients will have to ensure any parameters visible at the time of presentation
+must be consistent with other clients. This can be accomplished with gossip or
+a consistency mirror.
 
-The semantics assigned to an anchor's endorsement are beyond the control of
-this API's design. We expect them to converge on something like "non-abusive
-account," but that is purely a prediction. However, any use of an endorsement
-that is gated behind device attestation must be treated as abusive, and the
-corresponding anchor must be blocked by user agents. Without this collective
-action, this API could become a vector for significantly reducing the friction
-to device attestation across the Web, in direct violation of the non-goals
-above.
+##### Initial value of anonymous tokens must be uniform
 
-#### Partitioning, or the lack thereof
+A moderator could single out a particular user or discriminate between classes
+of user by providing wildly different initial values to their anonymous tokens.
+To mitigate this, we would require a globally consistent initial value,
+stored alongside the presentation parameters.
 
-A key piece of Moderated Endorsements is that credential and endorsement state
-is not partitioned by top-level site. This is what lets the constrained signal
-we have constructed flow between sites, and is precisely the point of the
-design: to provide just enough information between sites that they do not
-resort to more invasive and persistent mechanisms.
+#### Limited information accumulation
 
-A side effect is that when a moderator is shared by multiple sites, all of
-those sites must follow the policy established by that moderator for the
-system to work. A moderator must therefore exercise control over which sites
-use it and how.
+The mitigations above are not perfect and leak information across contexts.
+Again, this is necessary for the feature to function at all. However, we still
+want to minimize the speed at which this information can be accumulated.
+Without a limit, bits accumulate into unique identifiers quickly.
 
-#### Feedback about anchors
+##### Rate-limited anchor set changes, moderator changes, and anonymous token uses
+
+An abusive moderator could constantly demand presentations from different
+anchor sets to gain more information about the client. An abusive site could
+rotate between several moderators quickly to accumulate information between
+them.
+
+There are two key cross-site information flows that occur: that the user is in
+a particular anchor set at a given time and that they have an anonymous token
+over a threshold value. We discussed over-frequent use of anonymous tokens
+above, but clients can also unilaterally refuse over-frequent moderator
+changes and anchor set changes by a given moderator. The precise selection of
+this value is a trade-off between the client's privacy and the moderators'
+agility.
+
+##### User activation to use an anonymous token
+
+A common method of tracking on the Web is "bounce-tracking" in which a user is
+rapidly navigated through different top-level websites that exchange
+unpartitioned information between the sites using link decoration. All without
+the user's involvement or awareness. Bits from this feature could certainly be
+included.
+
+To prevent this, we suggest that the user agent gate access to the API on
+something like user activation, but one that carries across page
+navigations. This has its own problems and is tracked in
+[an open issue](https://github.com/Moderation-of-unLinkable-Endorsements/web-drafts/issues/1),
+but there is a reasonable path forward tracking navigations initiated with
+transient activation.
+
+#### Anchor-Anchor context separation
+
+While we can't be perfect about other context separation, we can do well
+preventing an anchor from sharing information between contexts with itself.
+
+##### Anchor endorsement is a write-only operation
+
+Consider an anchor that is embedded in several different contexts. It could
+leak across contexts that the client is logged in in one of them if endorsement
+behaved differently when the user is or is not already endorsed. To stop this,
+the client reveals nothing about the state of the anchor's endorsement when an
+endorsement is called for.
+
+#### Openness of the Web
+
+A key non-goal of this feature is to create a more closed Web. We do not want
+users with open hardware or that do not have a particular account to be shut
+out of the Web. Nor do we want to enable other forms of discrimination among
+users by websites. This is one of the largest challenges of this work, and our
+designs here will have to be informed by discussions at the IETF in the MOLE
+working group. Like [anchor set coverage](#minimum-anchor-set-coverage), the
+details of this restriction are also left open for clients to agree upon later.
+
+##### To count for coverage, an anchor must be open
+
+One can imagine that an anchor would only endorse a user if they conduct some
+hardware attestation that the client software is authentic. Then, if that
+anchor were a large part of an anchor set's coverage guarantees, that anchor
+set would be an effective way to share attestation information across contexts.
+
+To mitigate this, the coverage of an anchor set must only be computed with
+anchors for which endorsements are ubiquitous and available to the
+public on a non-discriminatory basis
+
+##### High anchor set coverage threshold
+
+Additionally, one could imagine a malicious moderator trying to reveal
+something about the user, like a political affiliation. They would select
+anchors whose endorsements suggest the client has a particular political
+leaning, like news sites endorsing subscribers. To reduce the utility for
+this discrimination, clients should set their anchor set coverage requirement
+in two ways. First, that the coverage requirements are calculated only using
+anchors that meet openness requirements. Second, there are sufficiently many
+people covered the base requirement that potentially discriminated classes
+over-represented by any anchors will not make up a majority if combined with a
+valid nondiscriminatory set.
+
+##### Anchor hold backs
+
+Clients may also principally eliminate a reliance on a single anchor by any
+moderator by probabilistically holding back anchors from each moderator. The
+client would just fail to store some fraction of the anchors that endorse it.
+This makes MOLE flawed for use as access control based on a particular anchor
+and incentivizes moderators using larger anchor sets. This is a complimentary
+mechanism to [moderator presentation hold backs](#hold-back-of-anonymous-token-presentations).
+
+#### Anchor quality
+
+The value of these anonymous tokens is dependent on their scarcity, which is
+rooted in the anchors. One anchor endorsing every abusive client on the web
+devalues the anonymous tokens that exist.
+
+##### Feedback mechanism
 
 When picking an anchor set, a moderator faces a tough choice. It may
 understand each anchor's advertised semantics, but be unable to compare their
@@ -269,43 +373,14 @@ efficacy at determining whether traffic is trustworthy. Because anchors are
 indistinguishable to the moderator at time of use, the moderator's confidence
 in its anchor set is bounded by the set's weakest link. It is therefore
 important for a moderator to gain insight into which anchors were used at the
-issuance of the most misbehaving credentials.
+issuance of the most misbehaving anonymous tokens.
 
 There are two possible paths forward. The first is to exploit the flexibility
 already allowed in the anchor set: by rotating between different sets as an
 experiment, the moderator can determine which anchors' endorsements correlate
 with the most abuse. It can either use the 2-sets-per-client-per-6-months
-allowance above, or segment users into experiment groups. Alternatively, the
-MOLE architecture draft mentions integrating a privacy-preserving measurement
-technique.
-
-#### Navigational tracking
-
-Many of the restrictions above are about constraining what a single site can
-learn about a user agent. Sites often work together to aggregate information
-about a user, particularly as the user navigates between sites. As presented
-so far, a single site could bounce a user through several pages on different
-sites, gather each moderator's signal, append it to the URL at each hop, and
-finally deliver the user to their intended destination.
-
-To prevent this, we suggest that the user agent gate access to the API on
-something like user activation, but one that carries across page
-navigations. This has its own problems and is tracked in
-[an open issue](https://github.com/Moderation-of-unLinkable-Endorsements/web-drafts/issues/1).
-
-#### Embedded content, workers, and miscellania
-
-Moderated Endorsements share a finite resource at the top window's Site: the
-choice of moderator. To prevent frames from making that choice on behalf of
-the rest of the site without permission, Moderated Endorsements should be a
-policy-controlled feature with a default of `self`.
-
-Similarly, because the feature is tied to a top-level window, it seems safest
-to expose the JavaScript API in windows only.
-
-Not-fully-active windows, windows whose top-level has an opaque origin,
-insecure contexts, and the other usual caveats should all apply, disabling
-Moderated Endorsements in those cases.
+allowance above, or segment users into experiment groups. Alternatively, some
+sort of privacy preserving analytics could be used.
 
 ## Alternatives Considered
 
@@ -329,10 +404,10 @@ browsing session. This is much less impact than is available to this API.
 
 One may wonder why have a web surface at all! Well, the few bits we've added
 make it possible for a site to control who its moderator is while still loading
-third-party resources and allow the website itself to initiate enorsement when
+third-party resources and allow the website itself to initiate endorsement when
 it believes the user is worthy of that endorsement.
 
-### Javascript API
+### JavaScript API
 
 One may also wonder why we bother with this HTML nonsense when we have script
 APIs to create. Well, the link-tag-as-control allows the site to lock the
