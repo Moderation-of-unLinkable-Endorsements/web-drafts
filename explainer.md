@@ -189,7 +189,7 @@ restrictions.
 
 #### Anchor-Moderator context separation
 
-When a moderator issues an anonymous token, it must necessarily gain knowledge
+When a moderator issues an anonymous token, it may gain knowledge
 about the client's endorsements. The cryptography used restricts this to
 knowledge that 1-of-N anchors endorsed the client. However, the moderator
 decides that set of N anchors. Therefore, we must still be careful to not leak
@@ -198,15 +198,17 @@ client.
 
 ##### Minimum anchor set coverage
 
-Consider an anchor set of size 1. If the client proves that they have an
-endorsement from that anchor set, then they have shown to the moderator that
-they were endorsed by the only anchor in the set. Similarly, if the Anchor set
-has 1 Anchor with real users and many other anchors that have no users, the
-effect is the same. Clients will have to restrict the anchor sets such that
-an endorsement by that set does not reveal the client has a particular anchor's
-endorsement. The details of this restriction are left for clients to agree to
-later, however a majority of users with more than one supported endorsement
-would be a reasonable place to start discussion.
+Consider an anchor set that only has a single user with an endorsement.
+If the client proves that they have an endorsement from that anchor set, then
+they have fully deanonymized the user. This information could be
+combined with other fingerprintable information such as the user agent string.
+So a client could be one of many with an endorsement, but its other observable
+features could still render it much less anonymous. Clients will have to
+restrict the anchor sets such that an endorsement by that set does not reveal
+too much information about the user. The details of this restriction are left
+for clients to agree to later, however a majority of users with more than one
+supported endorsement, based upon telemetry, would be a reasonable place to
+start discussion.
 
 ##### Hold back of anonymous token presentations
 
