@@ -294,7 +294,7 @@ agility.
 
 A common method of tracking on the Web is "bounce-tracking" in which a user is
 rapidly navigated through different top-level websites that exchange
-unpartitioned information between the sites using link decoration. All without
+unpartitioned information between the sites using link decoration, all without
 the user's involvement or awareness. Bits from this feature could certainly be
 included.
 
@@ -380,9 +380,9 @@ issuance of the most misbehaving anonymous tokens.
 There are two possible paths forward. The first is to exploit the flexibility
 already allowed in the anchor set: by rotating between different sets as an
 experiment, the moderator can determine which anchors' endorsements correlate
-with the most abuse. It can either use the 2-sets-per-client-per-6-months
-allowance above, or segment users into experiment groups. Alternatively, some
-sort of privacy preserving analytics could be used.
+with the most abuse. It can either use the example
+2-sets-per-client-per-6-months allowance above to segment users into experiment
+groups. Alternatively, some sort of privacy preserving analytics could be used.
 
 ## Alternatives Considered
 
