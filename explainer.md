@@ -106,9 +106,11 @@ The aim of this work is to **not**:
 
 This approach builds on the
 [MOLE Architecture](https://moderation-of-unlinkable-endorsements.github.io/internet-drafts/draft-jms-mole-architecture.html),
-though the work there isn't yet final. Its
-[HTTP transport](https://moderation-of-unlinkable-endorsements.github.io/internet-drafts/draft-jms-mole-http-transport.html)
-describes the messages the client sends at the network level.
+though the work there isn't yet final. The
+[MOLE Anchor Protocol](https://moderation-of-unlinkable-endorsements.github.io/internet-drafts/draft-authors-mole-anchor-protocol.html)
+and
+[MOLE Moderator Protocol](https://moderation-of-unlinkable-endorsements.github.io/internet-drafts/draft-authors-mole-moderator-protocol.html)
+describe the messages the client sends at the network level.
 
 This explainer describes a particular deployment of MOLE, with constraints to
 suit the open Web, and layers on top of the HTTP transport to describing how
@@ -129,9 +131,19 @@ its `<head>`:
 ```
 
 This fires off a request to the provided link that will participate in a [MOLE
-HTTP Grant](https://moderation-of-unlinkable-endorsements.github.io/internet-drafts/draft-jms-mole-http-transport.html#name-grant).
+Endorsement Issuance](https://moderation-of-unlinkable-endorsements.github.io/internet-drafts/draft-authors-mole-anchor-protocol.html#name-endorsement-issuance).
 The `load` event fires once the user agent holds an endorsement from this
 anchor; `error` fires if the grant exchange fails.
+
+> [!IMPORTANT]
+> To prevent a site from learning about a user agent's standing with the Anchor via these
+> load events, `link rel="client-endorsement"` must not reference a cross-origin resource nor
+> follow cross-origin redirects.
+
+> [!IMPORTANT]
+> A user agent must not change whether it performs the issuance flow based on the state of its store
+> of anchor endorsements; this would risk providing a side-channel through which an anchor could learn
+> about the user's browsing habits.
 
 Cross-site anchor endorsement resources should not to rely upon unrestricted
 cookies access while endorsing their clients, as this may cause failures on
