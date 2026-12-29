@@ -18,6 +18,11 @@ Boilerplate: conformance off
 spec:html; type:dfn; for:/; text:origin
 spec:infra; type:dfn; text:list
 spec:url; type:dfn; for:/; text:url
+spec:fetch; type:dfn; for:/; text:request
+spec:fetch; type:dfn; for:/; text:response
+spec:html; type:dfn; for:/; text:top-level traversable
+spec:html; type:element; text:link
+spec:html; type:element; text:a
 </pre>
 
 
@@ -53,9 +58,41 @@ spec: MOLE-ARCHITECTURE; urlPrefix: https://moderation-of-unlinkable-endorsement
 spec: MOLE-ANCHOR; urlPrefix: https://moderation-of-unlinkable-endorsements.github.io/internet-drafts/draft-authors-mole-anchor-protocol.html#
     type: dfn
         text: endorsement; url: issuance
+        text: endorsement type; url: endorsement-types
+    type: dfn; for: endorsement type
+        text: validate a key; url: endorsement-type-validate-key
+        text: begin issuance; url: endorsement-type-begin-issuance
+        text: finish issuance; url: endorsement-type-finish-issuance
+        text: present; url: endorsement-presentation
 spec: MOLE-MODERATOR; urlPrefix: https://moderation-of-unlinkable-endorsements.github.io/internet-drafts/draft-authors-mole-moderator-protocol.html#
     type: dfn
         text: issue; url: name-issuance
+        text: credential type; url: credential-types
+        text: derive a redemption context; url: name-issuance
+        text: derive a challenge digest; url: name-issuance
+        text: create an issue request; url: name-issuance
+        text: create a presentation request; url: name-presentation
+        text: create a finalize request; url: name-update
+    type: dfn; for: credential type
+        text: validate a key; url: credential-type-validate-key
+        text: begin issuance; url: credential-type-begin-issuance
+        text: finish issuance; url: credential-type-finish-issuance
+        text: begin presentation; url: credential-type-begin-presentation
+        text: finish update; url: credential-type-finish-update
+spec: FETCH; urlPrefix: https://fetch.spec.whatwg.org/#
+    type: dfn
+        text: HTTP-network-or-cache fetch; url: concept-http-network-or-cache-fetch
+        text: appropriate network error; url: appropriate-network-error
+    type: dfn; for: fetch params
+        text: canceled; url: fetch-params-canceled
+spec: HTML; urlPrefix: https://html.spec.whatwg.org/multipage/
+    type: dfn
+        text: fetch and process the linked resource; url: semantics.html#fetch-and-process-the-linked-resource
+        text: the head element; url: dom.html#the-head-element-2
+        text: transient activation duration; url: interaction.html#transient-activation-duration
+        text: activation triggering input event; url: interaction.html#activation-triggering-input-event
+    type: dfn; for: document state
+        text: initiator origin; url: browsing-the-web.html#document-state-initiator-origin
 </pre>
 
 <style>
@@ -113,10 +150,40 @@ It identifies the distinguishable operation of an Anchor, as defined in [[!MOLE-
 
 Two [=anchor configurations=] are <dfn for="anchor configuration">equal</dfn> when their [=anchor configuration/grant URLs=] are [=url/equal=], their [=anchor configuration/token types=] are equal, their [=anchor configuration/keys=] are identical [=byte sequences=], and their [=anchor configuration/issuance contexts=] are identical [=byte sequences=].
 
-A <dfn>moderator configuration</dfn> is a [=tuple=] that consists of a <dfn for="moderator configuration">credential type</dfn> (an integer), a <dfn for="moderator configuration">ciphersuite</dfn> (a [=string=]), a <dfn for="moderator configuration">public key</dfn> (a [=byte sequence=]), a <dfn for="moderator configuration">credential context</dfn> (a [=byte sequence=]), and a <dfn for="moderator configuration">balance width</dfn> (an integer from 1 to 64, the number of bits in a credential's balance).
-It identifies a cryptographic configuration of a [=moderator=], as defined in [[!MOLE-MODERATOR]].
+A <dfn>moderator configuration</dfn> is a [=struct=] taken from the configuration resource defined in [[!MOLE-MODERATOR]], with the following [=struct/items=]:
 
-Two [=moderator configurations=] are <dfn for="moderator configuration">equal</dfn> when their [=moderator configuration/credential types=] are equal, their [=moderator configuration/ciphersuites=] are [=string/is|identical=], their [=moderator configuration/public keys=] and [=moderator configuration/credential contexts=] are identical [=byte sequences=], and their [=moderator configuration/balance widths=] are equal.
+: <dfn for="moderator configuration">issue URL</dfn>
+:: A [=URL=].
+: <dfn for="moderator configuration">present URL</dfn>
+:: A [=URL=].
+: <dfn for="moderator configuration">finalize URL</dfn>
+:: A [=URL=].
+: <dfn for="moderator configuration">credential keys</dfn>
+:: A [=list=] of [=moderator configuration/credential key|credential keys=].
+: <dfn for="moderator configuration">endorsement policies</dfn>
+:: A [=list=] of [=moderator configuration/endorsement policy|endorsement policies=].
+
+A <dfn for="moderator configuration">credential key</dfn> is a [=tuple=] that consists of a <dfn for="credential key">credential type</dfn> (an integer), a <dfn for="credential key">ciphersuite</dfn> (a [=string=]), a <dfn for="credential key">public key</dfn> (a [=byte sequence=]), a <dfn for="credential key">credential context</dfn> (a [=byte sequence=]), a <dfn for="credential key">balance width</dfn> (an integer from 1 to 64, the number of bits in a credential's balance), an <dfn for="credential key">initial balance</dfn> (a non-negative integer less than 2<sup>[=credential key/balance width=]</sup>), and an <dfn for="credential key">issuance</dfn> flag (a boolean).
+It identifies a cryptographic configuration of a [=moderator=], taken from an entry of `credential_keys` as defined in [[!MOLE-MODERATOR]]. The [=credential key/issuance=] flag is true if the [=moderator=] uses the key to [=issue=] new credentials, and false if the key is retiring.
+
+Two [=moderator configuration/credential key|credential keys=] are <dfn for="credential key">equal</dfn> when their [=credential key/credential types=] are equal, their [=credential key/ciphersuites=] are [=string/is|identical=], their [=credential key/public keys=] and [=credential key/credential contexts=] are identical [=byte sequences=], and their [=credential key/balance widths=] are equal.
+
+Note: Equality ignores the [=credential key/initial balance=] and the [=credential key/issuance=] flag, so a credential stays usable when its key stops being used for issuance.
+
+An <dfn for="moderator configuration">endorsement policy</dfn> is a [=struct=] taken from an entry of `endorsements` as defined in [[!MOLE-MODERATOR]], with the following [=struct/items=]:
+
+: <dfn for="endorsement policy">token type</dfn>
+:: An integer, an [=endorsement type=].
+: <dfn for="endorsement policy">issuance context</dfn>
+:: A 16-byte [=byte sequence=].
+: <dfn for="endorsement policy">presentation limit</dfn>
+:: An integer from 1 to 65535, the most times one <a spec=mole-anchor>endorsement</a> may be presented to the [=moderator=].
+: <dfn for="endorsement policy">anchor set</dfn>
+:: A non-empty [=list=] of [=anchor configurations=], in the [=moderator=]'s order. Each has the policy's [=endorsement policy/token type=] and [=endorsement policy/issuance context=], and no two have identical [=anchor configuration/keys=].
+
+Two [=lists=] of [=anchor configurations=] are the <dfn for="anchor set">same anchor set</dfn> when they have the same [=list/size=] and each [=list/item=] of one is [=anchor configuration/equal=] to the item at the same index of the other.
+
+To <dfn>base64url-decode</dfn> a [=string=], decode it using the base64url alphabet, and return failure if it is not a valid unpadded encoding. [[!RFC4648]]
 
 <h3 id=parameters>Parameters</h3>
 
@@ -132,6 +199,10 @@ Issue: Determine if these parameters should be [=implementation-defined=] or coo
 <tr>
 <td><dfn>credential holdback probability</dfn>
 <td>Chance that the user agent declines to answer spend challenges
+<td>0.05
+<tr>
+<td><dfn>anchor holdback probability</dfn>
+<td>Chance that the user agent declines to present endorsements from a given Anchor to a given Moderator
 <td>0.05
 <tr>
 <td><dfn>credential lock duration</dfn>
@@ -175,6 +246,10 @@ Issue: Determine if these parameters should be [=implementation-defined=] or coo
 <td><dfn>maximum endorsement policies</dfn>
 <td>The most entries a Moderator configuration may have in <code>endorsements</code>.
 <td>2
+<tr>
+<td><dfn>moderation activation duration</dfn>
+<td>How long after a user interaction, or after a navigation started from the browser UI, a spend challenge can claim [=moderation activation=].
+<td>[=Implementation-defined=], and no less than the [=transient activation duration=]
 </tbody>
 </table>
 
@@ -183,6 +258,8 @@ State {#state}
 
 <p>Each user agent maintains persistent, global state to support the presentation of
 moderated endorsements.
+
+<p>When steps are performed <dfn>atomically</dfn>, no other steps in this specification read or modify the [=endorsement store=] or the [=credential store=] until they complete.
 
 <p>The <dfn>endorsement store</dfn> is an initially empty [=map=]. It maps an [=anchor configuration=] to an [=endorsement record=].
 
@@ -205,13 +282,15 @@ moderated endorsements.
 :: A [=list=] of [=anchor set uses=], one for each time the user agent redeemed an <a spec=mole-anchor>endorsement</a> to have the [=moderator=] [=issue=] a credential.
 : <dfn for="moderator record">context history</dfn>
 :: An initially empty [=map=] from [=privacy contexts=] to [=context history records=]. Its entries are kept when a [=credential record=] is removed from [=moderator record/credentials=].
+: <dfn for="moderator record">anchor holdbacks</dfn>
+:: An initially empty [=map=] from an Anchor's [=origin=] (the [=url/origin=] of an [=anchor configuration/grant URL=]) to a boolean. The value is true if the user agent decided, with the [=anchor holdback probability=], never to present endorsements from that Anchor to the [=moderator=], and false if it decided to present them. An Anchor with no entry has not been decided yet. Its entries are kept when a [=credential record=] is removed from [=moderator record/credentials=], and when an endorsement from the Anchor is replaced or removed, so that neither the [=moderator=] nor the Anchor can have the decision made again.
 
 <p>A <dfn>credential record</dfn> is a [=struct=] with the following [=struct/items=]:
 
 : <dfn for="credential record">credential</dfn>
 :: A [=byte sequence=] embedding the <a spec=mole-architecture>credential</a>, as updated with input from the [=moderator=].
 : <dfn for="credential record">key</dfn>
-:: The [=moderator configuration=] the credential was issued under.
+:: The [=moderator configuration/credential key=] the credential was issued under.
 : <dfn for="credential record">balance</dfn>
 :: A [=64-bit unsigned integer=], the balance the credential holds. While [=credential record/pending spend=] is not null, it is the balance from before that spend.
 : <dfn for="credential record">issued time</dfn>
@@ -237,6 +316,8 @@ moderated endorsements.
 :: The [=origin=] that issued the spend challenge.
 : <dfn for="pending spend record">spending context</dfn>
 :: The [=privacy context=] in which the spend challenge was answered.
+: <dfn for="pending spend record">finalize URL</dfn>
+:: The [=moderator configuration/finalize URL=] of the [=moderator configuration=] under which the credential was presented.
 
 <p>A <dfn>moderation history record</dfn> is a [=struct=] with the following [=struct/items=]:
 
@@ -253,41 +334,674 @@ moderated endorsements.
 <p>A <dfn>context history record</dfn> is a [=struct=] with the following [=struct/items=]:
 
 : <dfn for="context history record">presentation times</dfn>
-:: An initially empty [=list=] of [=moments=]. Each is a time at which the user agent began presenting a credential from the [=moderator=] in the [=privacy context=], whether or not the presentation succeeded.
-: <dfn for="context history record">holdback decision</dfn>
-:: Null or a boolean, initially null. It is true if the user agent decided not to answer spend challenges from the [=moderator=] in the [=privacy context=], false if it decided to answer them, and null if it has not decided.
+:: An initially empty [=list=] of [=moments=]. Each is a time at which the user agent handled a spend challenge from the [=moderator=] in the [=privacy context=], whether it presented a credential, found none, or held back.
 
 
 <h3 id=clearing-state>Clearing state</h3>
 
-Issue: Integrate with Clear-Site-Data
+The [=endorsement store=] and [=credential store=] are not cookie-like storage for the purposes of the `Clear-Site-Data` header, and a `Clear-Site-Data` header never clears them. [[CLEAR-SITE-DATA]] Unlike cookies, this state is not partitioned: it is shared across all [=privacy contexts=] by design. Letting a site clear it would give sites a way to write to cross-context state, which this specification otherwise only allows through the limited, rate-limited flows it defines.
+
+
+<h4 id=user-clearing>Clearing by the user</h4>
+
+When the user clears all browsing data, the user agent must [=map/clear=] the [=endorsement store=] and the [=credential store=].
+
+When the user clears cookies or site data for a single site |site|, the user agent may [=clear endorsements and credentials=] for the [=host/registrable domain=] of |site|'s host, and should remove every [=moderator record/context history=] entry whose key's [=privacy context/top-level site=] is |site|.
+
+<div algorithm="clear endorsements and credentials">
+To <dfn>clear endorsements and credentials</dfn> for a [=host/registrable domain=] |domain|, [=atomically=] perform the following steps. They return nothing.
+
+    1. [=map/Remove=] from the [=endorsement store=] every entry whose key's [=anchor configuration/grant URL=]'s [=url/host=]'s [=host/registrable domain=] is |domain|.
+    1. [=map/For each=] |moderator|, |moderatorRecord| of the [=credential store=]:
+        1. If |moderator|'s [=origin/host=]'s [=host/registrable domain=] is |domain|, then [=list/empty=] |moderatorRecord|'s [=moderator record/credentials=].
+
+    Note: This keeps |moderatorRecord|'s [=moderator record/anchor set history=] and [=moderator record/context history=]. Clearing them would reset the limits on how often and in how many contexts credentials are obtained and presented.
+
+</div>
+
+User agents may keep the [=endorsement store=] and [=credential store=] across ephemeral browsing sessions.
 
 Endorsement {#endorsement}
 ==========================
 
-Issue: endorsement algorithms
+<h3 id=endorsement-types>Endorsement types and issuance context</h3>
+
+The user agent obtains and presents <a spec=mole-anchor>endorsements</a> using the [=endorsement types=] defined in [[!MOLE-ANCHOR]]. It treats keys, requests, responses, client state, and endorsements as opaque [=byte sequences=], and relies only on the operations that [[!MOLE-ANCHOR]] defines for every [=endorsement type=]. Each user agent has its own [=implementation-defined=] [=list=] of <dfn>supported endorsement types</dfn>. Each entry must be registered with `Issuer-Hiding: Y` in the Privacy Pass "Token Types" registry.
+
+Issue: Get abstracted algorithms from [[!MOLE-ANCHOR]].
+
+The user agent has a <dfn>current issuance context</dfn>, a 16-byte [=byte sequence=]. It is the same for every user of the user agent, so the issuance context bound into an <a spec=mole-anchor>endorsement</a> does not identify the user.
+
+Issue: Define how the [=current issuance context=] is chosen and rotated, and how it is coordinated with the issuance contexts that [=moderators=] accept. [[!MOLE-ANCHOR]] requires it to be coarse-grained, such as a global issuance epoch.
+
+<h3 id=endorsement-anchor-configuration>Anchor configuration</h3>
+
+<div algorithm="fetch an anchor configuration">
+To <dfn>fetch an anchor configuration</dfn>, given a [=URL=] |anchorURL|, an [=environment settings object=] |eso|, and an algorithm |processAnchorConfiguration| that accepts an [=anchor configuration=] or failure, perform the following steps. They return nothing. |processAnchorConfiguration| is run [=in parallel=].
+
+    1. If |anchorURL|'s [=url/scheme=] is not "`https`", or |anchorURL|'s [=url/origin=] is not [=same origin=] with |eso|'s [=environment settings object/origin=], then run |processAnchorConfiguration| given failure and return.
+    1. Let |directoryURL| be the result of running the [=URL parser=] on "`/.well-known/private-token-issuer-directory`" with |anchorURL| as the base URL.
+    1. Let |request| be a new [=request=] whose [=request/method=] is `` `GET` ``, [=request/URL=] is |directoryURL|, [=request/header list=] is « (`` `Accept` ``, `` `application/private-token-issuer-directory` ``) », [=request/client=] is |eso|, [=request/mode=] is "`same-origin`", [=request/credentials mode=] is "`omit`", [=request/redirect mode=] is "`error`", [=request/service-workers mode=] is "`none`", and [=request/referrer policy=] is "`no-referrer`".
+    1. [=Fetch an endorsement resource=] given |request|, "`application/private-token-issuer-directory`", and the following steps given a [=byte sequence=] or failure |bytes|:
+        1. If |bytes| is failure, then run |processAnchorConfiguration| given failure and return.
+        1. Run |processAnchorConfiguration| given the result of [=parse an issuer directory|parsing an issuer directory=] given |bytes|, |directoryURL|, and |anchorURL|.
+
+</div>
+
+<div algorithm="parse an issuer directory">
+To <dfn>parse an issuer directory</dfn>, given a [=byte sequence=] |bytes|, a [=URL=] |directoryURL|, and a [=URL=] |anchorURL|, perform the following steps. They return an [=anchor configuration=] or failure.
+
+    1. Let |directory| be the result of [=parse JSON bytes to an Infra value|parsing JSON bytes to an Infra value=] given |bytes|. If this throws an exception, or |directory| is not a [=map=], then return failure.
+    1. If |directory|["`issuer-request-uri`"] does not [=map/exist=] or is not a [=string=], then return failure.
+    1. Let |grantURL| be the result of running the [=URL parser=] on |directory|["`issuer-request-uri`"] with |directoryURL| as the base URL.
+    1. If |grantURL| is failure, or |grantURL| does not [=url/equal=] |anchorURL|, then return failure.
+    1. If |directory|["`token-keys`"] does not [=map/exist=] or is not a [=list=], then return failure.
+    1. [=list/For each=] |entry| of |directory|["`token-keys`"]:
+        1. If |entry| is not a [=map=], or [=supported endorsement types=] does not [=list/contain=] |entry|["`token-type`"], then [=iteration/continue=].
+        1. Let |type| be |entry|["`token-type`"].
+        1. If |entry|["`not-before`"] [=map/exists=] and is greater than the number of seconds in the [=duration from=] the [=Unix epoch=] to the result of [=coarsen time|coarsening=] the [=wall clock=]'s [=wall clock/unsafe current time=], then [=iteration/continue=].
+        1. Let |key| be the result of decoding |entry|["`token-key`"] as described in [[!RFC9578]].
+        1. If |key| is failure, or |type|'s [=endorsement type/validate a key=] given |key| returns false, then [=iteration/continue=].
+        1. Return a new [=anchor configuration=] whose [=anchor configuration/grant URL=] is |grantURL|, [=anchor configuration/token type=] is |type|, [=anchor configuration/key=] is |key|, and [=anchor configuration/issuance context=] is the [=current issuance context=].
+    1. Return failure.
+
+</div>
+
+<h3 id=endorsement-issuance>Issuance</h3>
+
+<div algorithm="fetch and store an endorsement">
+To <dfn>fetch and store an endorsement</dfn>, given a [=URL=] |anchorURL|, an [=environment settings object=] |eso|, and an algorithm |processResult| that accepts success or failure, perform the following steps. They return nothing. |processResult| is run [=in parallel=], after the [=endorsement store=] has been updated, if it is updated at all.
+
+    1. If |eso|'s [=environment settings object/global object=] is not a {{Window}}, or its [=Window/navigable=] is not a [=top-level traversable=], then run |processResult| given failure and return.
+    1. [=Fetch an anchor configuration=] given |anchorURL|, |eso|, and the following steps given an [=anchor configuration=] or failure |anchorConfig|:
+        1. If |anchorConfig| is failure, then run |processResult| given failure and return.
+        1. [=Fetch an endorsement=] given |anchorConfig|, |eso|, and the following steps given an [=endorsement record=] or failure |endorsementRecord|:
+            1. If |endorsementRecord| is failure, then run |processResult| given failure and return.
+            1. [=map/Set=] the [=endorsement store=][|anchorConfig|] to |endorsementRecord|.
+
+                Note: Storing an endorsement is write-only. The user agent sends an issuance request whenever it is asked to, even if it already holds an endorsement from that Anchor, so an Anchor cannot use this feature to learn whether the user agent was already endorsed in another context.
+
+            1. Run |processResult| given success.
+
+</div>
+
+The user agent must never fetch an endorsement in response to a spend challenge. Doing so would let a colluding Anchor and Moderator link issuance and presentation by their timing.
+
+<div algorithm="fetch an endorsement">
+To <dfn>fetch an endorsement</dfn>, given an [=anchor configuration=] |anchorConfig|, an [=environment settings object=] |eso|, and an algorithm |processEndorsement| that accepts an [=endorsement record=] or failure, perform the following steps. They return nothing. |processEndorsement| is run [=in parallel=].
+
+    1. Let |type| be |anchorConfig|'s [=anchor configuration/token type=].
+    1. Let |issuance| be the result of |type|'s [=endorsement type/begin issuance=] given |anchorConfig|'s [=anchor configuration/key=] and |anchorConfig|'s [=anchor configuration/issuance context=].
+    1. If |issuance| is failure, then run |processEndorsement| given failure and return.
+    1. Let |pendingState| and |body| be |issuance|'s pending state and token request.
+    1. Let |request| be a new [=request=] whose [=request/method=] is `` `POST` ``, [=request/URL=] is |anchorConfig|'s [=anchor configuration/grant URL=], [=request/header list=] is « (`` `Content-Type` ``, `` `application/private-token-request` ``), (`` `Accept` ``, `` `application/private-token-response` ``) », [=request/body=] is |body|, [=request/client=] is |eso|, [=request/mode=] is "`same-origin`", [=request/credentials mode=] is "`include`", [=request/redirect mode=] is "`error`", [=request/service-workers mode=] is "`none`", [=request/cache mode=] is "`no-store`", and [=request/referrer policy=] is "`no-referrer`".
+
+        Note: The Anchor is expected to rely on its cookies to decide whether to endorse the user. Because endorsement only happens in top-level documents, these are the Anchor's first-party cookies.
+
+    1. [=Fetch an endorsement resource=] given |request|, "`application/private-token-response`", and the following steps given a [=byte sequence=] or failure |responseBytes|:
+        1. If |responseBytes| is failure, then run |processEndorsement| given failure and return.
+        1. Let |endorsement| be the result of |type|'s [=endorsement type/finish issuance=] given |pendingState|, |anchorConfig|'s [=anchor configuration/key=], and |responseBytes|.
+        1. If |endorsement| is failure, then run |processEndorsement| given failure and return.
+        1. Run |processEndorsement| given a new [=endorsement record=] whose [=endorsement record/endorsement=] is |endorsement|, [=endorsement record/obtained time=] is the result of [=coarsen time|coarsening=] the [=wall clock=]'s [=wall clock/unsafe current time=], and [=endorsement record/show counts=] is an empty [=map=].
+
+</div>
+
+<div algorithm="fetch an endorsement resource">
+To <dfn>fetch an endorsement resource</dfn>, given a [=request=] |request|, a [=string=] |mimeType|, and an algorithm |processBody| that accepts a [=byte sequence=] or failure, perform the following steps. They return nothing. |processBody| is run [=in parallel=].
+
+    1. [=Fetch=] |request| with <i>[=fetch/useParallelQueue=]</i> set to true and <i>[=fetch/processResponseConsumeBody=]</i> set to the following steps given a [=response=] |response| and null, failure, or a [=byte sequence=] |bytes|:
+        1. If |response| is a [=network error=], |response|'s [=response/status=] is not an [=ok status=], the result of [=header list/extracting a MIME type=] from |response|'s [=response/header list=] is failure or its [=MIME type/essence=] is not |mimeType|, or |bytes| is not a [=byte sequence=], then run |processBody| given failure and return.
+        1. Run |processBody| given |bytes|.
+
+</div>
+
+<h3 id=endorsement-expiry>Expiry</h3>
+
+The user agent should [=clear invalid endorsements=] whenever the [=current issuance context=] changes.
+
+<div algorithm="clear invalid endorsements">
+To <dfn>clear invalid endorsements</dfn>, [=atomically=] perform the following steps. They return nothing, updating the [=endorsement store=].
+
+    1. [=map/Remove=] from the [=endorsement store=] every entry whose key's [=anchor configuration/issuance context=] is not the [=current issuance context=].
+
+
+</div>
+
 
 Moderation {#moderation}
 ========================
 
-Issue: moderation algorithms
+<h3 id=moderation-credential-types>Credential types</h3>
+
+The user agent obtains and presents credentials using the [=/credential type|credential types=] defined in [[!MOLE-MODERATOR]]. It treats keys, requests, responses, client state, and credentials as opaque [=byte sequences=], and relies only on the operations that [[!MOLE-MODERATOR]] defines for every [=/credential type=]. Each user agent has its own [=implementation-defined=] [=list=] of <dfn>supported credential types</dfn>, each a [=tuple=] of a [=/credential type=] and a ciphersuite [=string=].
+
+Issue: Get abstracted algorithms from [[!MOLE-MODERATOR]]. Each [=supported credential type=] must have some common API.
+
+<h3 id=moderation-configuration>Moderator configuration</h3>
+
+<div algorithm="fetch a moderator configuration">
+To <dfn>fetch a moderator configuration</dfn>, given a [=URL=] |moderatorURL|, an [=environment settings object=] |eso|, and an algorithm |processConfiguration| that accepts a [=moderator configuration=] or failure, perform the following steps. They return nothing. |processConfiguration| is run [=in parallel=].
+
+    1. Issue: Define a consistency mechanism, including how a configuration obtained when processing an [=endorsement-moderator=] link is reused when answering a spend challenge.  This will obtain the resource at |moderatorURL| and may use the information of |eso| to get it.
+
+</div>
+
+<div algorithm="validate a moderator configuration">
+To <dfn>validate a moderator configuration</dfn>, given a [=moderator=] [=origin=] |moderator| and a [=moderator configuration=] |config|, perform the following steps. They return a boolean: true if the user agent is willing to use |config|, and false otherwise.
+
+    1. If |config|'s [=moderator configuration/credential keys=]'s [=list/size=] is greater than the [=maximum credential keys=], then return false.
+    1. If |config|'s [=moderator configuration/endorsement policies=]'s [=list/size=] is greater than the [=maximum endorsement policies=], then return false.
+    1. If |config|'s [=moderator configuration/credential keys=] contains two [=moderator configuration/credential key|credential keys=] whose [=credential key/credential types=] are equal, whose [=credential key/ciphersuites=] are identical, and whose [=credential key/issuance=] flags are both true, then return false.
+    1. If the [=url/origin=] of |config|'s [=moderator configuration/issue URL=], [=moderator configuration/present URL=], or [=moderator configuration/finalize URL=] is not [=same origin=] with |moderator|, then return false.
+    1. Return true.
+
+</div>
+
+<h3 id=moderation-spend-challenges>Spend challenges</h3>
+
+A <dfn>spend challenge</dfn> is a [=struct=] with the following
+[=struct/items=], taken from the `Mole-Spend-Challenge` header defined in
+[[!MOLE-MODERATOR]]:
+
+: <dfn for="spend challenge">moderator URL</dfn>
+:: A [=URL=].
+: <dfn for="spend challenge">response URL</dfn>
+:: A [=URL=].
+: <dfn for="spend challenge">spend</dfn>
+:: A [=64-bit unsigned integer=].
+: <dfn for="spend challenge">max top-up</dfn>
+:: A [=64-bit unsigned integer=].
+: <dfn for="spend challenge">spend context</dfn>
+:: A [=byte sequence=].
+
+<div algorithm="parse a spend challenge">
+To <dfn>parse a spend challenge</dfn> given a [=response=] |response| and a [=URL=] |requestURL|, perform the following steps. They return a [=spend challenge=] or null.
+
+    1. Let |dict| be the result of [=header list/getting a structured field value=] given `` `Mole-Spend-Challenge` ``, "`dictionary`", and |response|'s [=response/header list=].
+    1. If |dict| is null, then return null.
+    1. For each of the following keys, if |dict|[key] does not [=map/exist=], or |dict|[key][0] is not of the listed type, then return null:
+
+        <table class=data>
+        <thead><tr><th>Key<th>Type</thead>
+        <tbody>
+        <tr><td>"`moderator_url`"<td>[=string=]
+        <tr><td>"`response_url`"<td>[=string=]
+        <tr><td>"`spend`"<td>[=64-bit unsigned integer=]
+        <tr><td>"`max_top_up`"<td>[=64-bit unsigned integer=]
+        <tr><td>"`spend_context`"<td>[=byte sequence=]
+        </tbody>
+        </table>
+
+    1. Let |moderatorURL| be the result of running the [=URL parser=] on |dict|["`moderator_url`"][0], with |requestURL| as the base URL.
+    1. If |moderatorURL| is failure, or its [=url/scheme=] is not "`https`", then return null.
+    1. Let |responseURL| be the result of running the [=URL parser=] on |dict|["`response_url`"][0], with |requestURL| as the base URL.
+    1. If |responseURL| is failure, or its [=url/origin=] is not [=same origin=] with |requestURL|'s [=url/origin=], then return null.
+    1. Return a new [=spend challenge=] whose [=spend challenge/moderator URL=] is |moderatorURL|, [=spend challenge/response URL=] is |responseURL|, [=spend challenge/spend=] is |dict|["`spend`"][0], [=spend challenge/max top-up=] is |dict|["`max_top_up`"][0], and [=spend challenge/spend context=] is |dict|["`spend_context`"][0].
+
+</div>
+
+<div algorithm="eligible for moderation">
+To determine whether a [=request=] |request| is <dfn>eligible for moderation</dfn>, given a [=spend challenge=] |challenge|, perform the following steps. They return a boolean.
+
+    1. If |request| is a [=navigation request=], then return false.
+    1. Let |client| be |request|'s [=request/client=].
+    1. If |client| is null, or |client|'s [=environment settings object/global object=] is not a {{Window}}, then return false.
+    1. If |client| is not a [=secure context=], then return false.
+    1. Let |document| be |client|'s [=environment settings object/global object=]'s [=associated Document=].
+    1. If |document| is not [=Document/fully active=], then return false.
+    1. If |document| is not [=allowed to use=] the "<code>[=moderated-endorsement=]</code>" feature, then return false.
+    1. Let |top| be |document|'s [=node navigable=]'s [=navigable/top-level traversable=].
+    1. If |top|'s [=navigable/active window=]'s [=Window/declared moderator=] is not null, and is not a [=URL=] that [=url/equals=] |challenge|'s [=spend challenge/moderator URL=], then return false.
+    1. If [=claim moderation activation=] given |top| returns false, then return false.
+    1. Return true.
+
+</div>
+
+<div algorithm="answer a spend challenge">
+To <dfn>answer a spend challenge</dfn>, given a [=request=] |request|, a [=spend challenge=] |challenge|, and an algorithm |processResult| that accepts success or failure, perform the following steps. They return nothing. |processResult| is run [=in parallel=].
+
+    1. Let |eso| be |request|'s [=request/client=].
+    1. Let |context| be the result of [=obtain a privacy context|obtaining a privacy context=] given |eso|.
+    1. Let |moderator| be |challenge|'s [=spend challenge/moderator URL=]'s [=url/origin=].
+    1. Let |rpOrigin| be |request|'s [=request/current URL=]'s [=url/origin=].
+    1. If [=record a credential read=] given |moderator| and |context| returns failure, then run |processResult| given failure and return.
+    1. Let |processReceipt| be the following steps given a [=byte sequence=] or failure |receipt|:
+        1. If |receipt| is failure, then run |processResult| given failure and return.
+        1. [=Send a receipt=] given |receipt|, |challenge|'s [=spend challenge/response URL=], |eso|, and |processResult|.
+    1. [=Fetch a moderator configuration=] given |challenge|'s [=spend challenge/moderator URL=], |eso|, and the following steps given a [=moderator configuration=] or failure |config|:
+        1. If |config| is failure, or [=validate a moderator configuration=] given |moderator| and |config| returns false, then run |processResult| given failure and return.
+        1. Let |record| be the result of [=select a credential|selecting a credential=] given |moderator|, |config|, |challenge|, and |context|.
+        1. If |record| is not null, then [=present a credential=] given |record|, |config|, |challenge|, |rpOrigin|, |context|, |eso|, and |processReceipt|, and return.
+        1. [=Fetch a credential=] given |moderator|, |config|, |eso|, and the following steps given a [=credential record=] or failure |fetched|:
+            1. If |fetched| is failure, then run |processResult| given failure and return.
+            1. Let |newRecord| be the result of [=select a credential|selecting a credential=] given |moderator|, |config|, |challenge|, and |context|.
+            1. If |newRecord| is null, then run |processResult| given failure and return.
+            1. [=Present a credential=] given |newRecord|, |config|, |challenge|, |rpOrigin|, |context|, |eso|, and |processReceipt|.
+
+</div>
+
+<h3 id=moderation-issuance>Issuance</h3>
+
+<div algorithm="record an anchor set use">
+To <dfn>record an anchor set use</dfn>, given a [=moderator=] [=origin=] |moderator| and a [=list=] of [=anchor configurations=] |anchorSet|, before redeeming an <a spec=mole-anchor>endorsement</a> against |anchorSet| to have |moderator| [=issue=] a credential, [=atomically=] perform the following steps. They return success or failure. On success, they have appended an [=anchor set use=] to |moderator|'s [=moderator record/anchor set history=]. On failure, they leave the state unchanged.
+
+<div class=note>
+This is where [=maximum anchor sets per moderator=] within the [=anchor set change window=] is enforced.
+</div>
+
+    1. Let |now| be the result of [=coarsen time|coarsening=] the [=wall clock=]'s [=wall clock/unsafe current time=].
+    1. Let |recentSets| be an empty [=list=].
+    1. If the [=credential store=][|moderator|] [=map/exists=], then [=list/for each=] |use| of the [=credential store=][|moderator|]'s [=moderator record/anchor set history=]:
+        1. If the [=duration from=] |use|'s [=anchor set use/use time=] to |now| is less than the [=anchor set change window=], and no [=list/item=] of |recentSets| is the [=anchor set/same anchor set=] as |use|'s [=anchor set use/anchor set=], then [=list/append=] |use|'s [=anchor set use/anchor set=] to |recentSets|.
+    1. If no [=list/item=] of |recentSets| is the [=anchor set/same anchor set=] as |anchorSet|, and |recentSets|'s [=list/size=] is greater than or equal to the [=maximum anchor sets per moderator=], then return failure.
+    1. If the [=credential store=][|moderator|] does not [=map/exist=], then [=map/set=] the [=credential store=][|moderator|] to a new [=moderator record=].
+    1. The user agent may [=list/remove=] from the [=credential store=][|moderator|]'s [=moderator record/anchor set history=] every [=anchor set use=] whose [=duration from=] its [=anchor set use/use time=] to |now| is not less than the [=anchor set change window=].
+    1. [=list/Append=] a new [=anchor set use=] whose [=anchor set use/anchor set=] is |anchorSet| and [=anchor set use/use time=] is |now| to the [=credential store=][|moderator|]'s [=moderator record/anchor set history=].
+    1. Return success.
+
+</div>
+
+<div algorithm="select an endorsement">
+To <dfn>select an endorsement</dfn>, given a [=moderator=] [=origin=] |moderator|, a [=moderator configuration=] |config|, and a [=byte sequence=] |redemptionContext|, [=atomically=] perform the following steps. They return a [=tuple=] of an [=moderator configuration/endorsement policy=], a [=byte sequence=] embedding an <a spec=mole-anchor>endorsement</a>, and a show index, or null.
+
+    1. If the [=credential store=][|moderator|] does not [=map/exist=], then [=map/set=] the [=credential store=][|moderator|] to a new [=moderator record=].
+    1. Let |moderatorRecord| be the [=credential store=][|moderator|].
+    1. [=list/For each=] |policy| of |config|'s [=moderator configuration/endorsement policies=]:
+        1. Let |candidates| be an empty [=list=].
+        1. [=list/For each=] |anchorConfig| of |policy|'s [=endorsement policy/anchor set=]:
+            1. If the [=endorsement store=][|anchorConfig|] [=map/exists=], and its [=endorsement record/show counts=][|redemptionContext|] either does not [=map/exist=] or is less than |policy|'s [=endorsement policy/presentation limit=]:
+                1. Let |anchor| be |anchorConfig|'s [=anchor configuration/grant URL=]'s [=url/origin=].
+                1. If |moderatorRecord|'s [=moderator record/anchor holdbacks=][|anchor|] does not [=map/exist=], then [=map/set=] it to true with probability [=anchor holdback probability=], and to false otherwise.
+                1. If |moderatorRecord|'s [=moderator record/anchor holdbacks=][|anchor|] is false, then [=list/append=] |anchorConfig| to |candidates|.
+        1. If |candidates| [=list/is empty=], then [=iteration/continue=].
+        1. If [=record an anchor set use=] given |moderator| and |policy|'s [=endorsement policy/anchor set=] returns failure, then [=iteration/continue=].
+        1. Let |anchorConfig| be the [=anchor configuration=] in |candidates| whose [=endorsement store=] entry has the fewest [=endorsement record/show counts=][|redemptionContext|], counting an entry that does not [=map/exist=] as 0. If several have the fewest, the user agent may choose among them at random, and otherwise chooses the first of them.
+        1. Let |endorsementRecord| be the [=endorsement store=][|anchorConfig|].
+        1. Let |showIndex| be |endorsementRecord|'s [=endorsement record/show counts=][|redemptionContext|] if it [=map/exists=], and 0 otherwise.
+        1. [=map/Set=] |endorsementRecord|'s [=endorsement record/show counts=][|redemptionContext|] to |showIndex| + 1.
+        1. Return (|policy|, |endorsementRecord|'s [=endorsement record/endorsement=], |showIndex|).
+    1. Return null.
+
+</div>
+
+<div algorithm="fetch a credential">
+To <dfn>fetch a credential</dfn>, given a [=moderator=] [=origin=] |moderator|, a [=moderator configuration=] |config|, an [=environment settings object=] |eso|, and an algorithm |processCredential| that accepts a [=credential record=] or failure, perform the following steps. They return nothing. |processCredential| is run [=in parallel=].
+
+    1. Let |key| be a [=moderator configuration/credential key=] in |config|'s [=moderator configuration/credential keys=] whose [=credential key/issuance=] flag is true, chosen by the user agent if there is more than one. If there is none, then run |processCredential| given failure and return.
+    1. Let |redemptionContext| be the result of [=derive a redemption context|deriving a redemption context=] given the [=ASCII serialization of an origin|serialization=] of |moderator|.
+    1. Let |selection| be the result of [=select an endorsement|selecting an endorsement=] given |moderator|, |config|, and |redemptionContext|.
+    1. If |selection| is null, then run |processCredential| given failure and return.
+    1. Let (|policy|, |endorsement|, |showIndex|) be |selection|.
+    1. Let |issuance| be the result of |key|'s [=credential key/credential type=]'s [=credential type/begin issuance=] given |key|. If |issuance| is failure, then run |processCredential| given failure and return.
+    1. Let |pendingState| and |issuanceRequest| be |issuance|'s pending state and issuance request.
+    1. Let |digest| be the result of [=derive a challenge digest|deriving a challenge digest=] given |redemptionContext| and |issuanceRequest|.
+    1. Let |token| be the result of |policy|'s [=endorsement policy/token type=]'s [=endorsement type/present=] given |endorsement|, |policy|, |redemptionContext|, |digest|, and |showIndex|. If |token| is failure, then run |processCredential| given failure and return.
+    1. Let |body| be the result of [=create an issue request|creating an issue request=] given |token| and |issuanceRequest|.
+    1. [=Perform a moderator request=] given |config|'s [=moderator configuration/issue URL=], |body|, "`application/json`", "`application/mole-issuance-response`", |eso|, and the following steps given a [=byte sequence=] or failure |responseBytes|:
+        1. If |responseBytes| is failure, then run |processCredential| given failure and return.
+        1. Let |result| be the result of |key|'s [=credential key/credential type=]'s [=credential type/finish issuance=] given |key|, |pendingState|, and |responseBytes|.
+        1. If |result| is failure, or |result|'s balance is not |key|'s [=credential key/initial balance=], then run |processCredential| given failure and return.
+        1. Let |record| be a new [=credential record=] whose [=credential record/credential=] is |result|'s credential, [=credential record/key=] is |key|, [=credential record/balance=] is |result|'s balance, and [=credential record/issued time=] is the result of [=coarsen time|coarsening=] the [=wall clock=]'s [=wall clock/unsafe current time=].
+        1. If the [=credential store=][|moderator|] does not [=map/exist=], then [=map/set=] the [=credential store=][|moderator|] to a new [=moderator record=].
+        1. [=list/Append=] |record| to the [=credential store=][|moderator|]'s [=moderator record/credentials=].
+        1. Run |processCredential| given |record|.
+
+</div>
+
+<h3 id=moderation-presentation>Presentation</h3>
+
+<div algorithm="record a credential read">
+To <dfn>record a credential read</dfn> from a [=moderator=] [=origin=] |moderator| in a [=privacy context=] |context|, [=atomically=] perform the following steps. They return success or failure.
+
+<div class=note>
+* On success, the steps have recorded the read in the [=moderator record/context history=] of |moderator|'s [=moderator record=], creating that record if needed.
+* On failure because of a holdback, the steps have also recorded the read. On any other failure, the state is unchanged.
+
+This is where [=credential holdback probability=], [=maximum credential reads=] within the [=credential read window=], and [=maximum moderators per context=] within the [=moderator change window=] are enforced.
+</div>
+
+    1. Let |now| be the result of [=coarsen time|coarsening=] the [=wall clock=]'s [=wall clock/unsafe current time=].
+    1. Let |reads| be 0, and let |recentModerators| be an empty [=ordered set=].
+    1. [=map/For each=] |otherModerator| → |otherRecord| of the [=credential store=]:
+        1. If |otherRecord|'s [=moderator record/context history=][|context|] does not [=map/exist=], then [=iteration/continue=].
+        1. [=list/For each=] |time| of |otherRecord|'s [=moderator record/context history=][|context|]'s [=context history record/presentation times=]:
+            1. If the [=duration from=] |time| to |now| is less than the [=credential read window=], then increase |reads| by 1.
+            1. If the [=duration from=] |time| to |now| is less than the [=moderator change window=], then [=set/append=] |otherModerator| to |recentModerators|.
+    1. If |reads| is greater than or equal to the [=maximum credential reads=], then return failure.
+    1. If |recentModerators| does not [=list/contain=] |moderator|, and |recentModerators|'s [=list/size=] is greater than or equal to the [=maximum moderators per context=], then return failure.
+    1. If the [=credential store=][|moderator|] does not [=map/exist=], then [=map/set=] the [=credential store=][|moderator|] to a new [=moderator record=].
+    1. If the [=credential store=][|moderator|]'s [=moderator record/context history=][|context|] does not [=map/exist=], then [=map/set=] it to a new [=context history record=].
+    1. [=list/Append=] |now| to the [=credential store=][|moderator|]'s [=moderator record/context history=][|context|]'s [=context history record/presentation times=].
+    1. With probability [=credential holdback probability=], return failure.
+    1. Return success.
+
+    Note: The user agent records one read for each spend challenge it answers, before looking for a credential. The read counts whether or not a credential is then presented, so a [=moderator=] cannot learn about the user agent's credentials without using up reads.
+
+</div>
+
+A [=credential record=] |record| is <dfn for="credential record">locked</dfn> in a [=privacy context=] |context| if all of the following are true:
+
+* |record|'s [=credential record/history=][|context|] [=map/exists=].
+* The [=duration from=] |record|'s [=credential record/history=][|context|]'s [=moderation history record/exposure time=] to the result of [=coarsen time|coarsening=] the [=wall clock=]'s [=wall clock/unsafe current time=] is less than the [=credential lock duration=].
+
+<div algorithm="select a credential">
+To <dfn>select a credential</dfn>, given a [=moderator=] [=origin=] |moderator|, a [=moderator configuration=] |config|, a [=spend challenge=] |challenge|, and a [=privacy context=] |context|, [=atomically=] perform the following steps. They return a [=credential record=] or null.
+
+<div class=note>
+* A [=credential record=] is returned when the user agent holds a credential from |moderator| that is not [=credential record/locked=] in |context| and can be presented for |challenge|. The steps have recorded an exposure of the returned record in |context| in its [=credential record/history=], and set its [=credential record/in use=] to true.
+* Null is returned otherwise. The steps have recorded an exposure in |context| of each credential from |moderator| that was tested: the credential with the largest [=credential record/balance=] among those not [=credential record/locked=] in |context|, if any, and every credential whose [=credential record/in use=] is true.
+
+This is where the [=credential lock duration=] is enforced.
+</div>
+
+    1. Let |now| be the result of [=coarsen time|coarsening=] the [=wall clock=]'s [=wall clock/unsafe current time=].
+    1. If the [=credential store=][|moderator|] does not [=map/exist=], then return null.
+    1. Let |inUse|, |candidates|, and |tested| be empty [=lists=], and let |selected| be null.
+    1. [=list/For each=] |record| of the [=credential store=][|moderator|]'s [=moderator record/credentials=]:
+        1. If no [=list/item=] of |config|'s [=moderator configuration/credential keys=] is [=credential key/equal=] to |record|'s [=credential record/key=], then [=iteration/continue=].
+        1. If |record|'s [=credential record/in use=] is true, then [=list/append=] |record| to |inUse| and [=iteration/continue=].
+        1. If |record| is not [=credential record/locked=] in |context|, then [=list/append=] |record| to |candidates|.
+    1. Let |suitable| be the [=list=] of [=credential records=] |record| in |candidates| for which |record|'s [=credential record/balance=] is greater than or equal to |challenge|'s [=spend challenge/spend=], and |record|'s [=credential record/balance=] minus |challenge|'s [=spend challenge/spend=] plus |challenge|'s [=spend challenge/max top-up=] is less than 2<sup>|record|'s [=credential record/key=]'s [=credential key/balance width=]</sup>.
+    1. If |suitable| [=list/is empty=]:
+        1. [=list/Extend=] |tested| with |inUse|.
+        1. If |candidates| is not [=list/empty=], then [=list/append=] the first [=credential record=] in |candidates| with the largest [=credential record/balance=] to |tested|.
+    1. Otherwise:
+        1. Set |selected| to the first [=credential record=] in |suitable| with the smallest [=credential record/balance=].
+        1. [=list/Append=] |selected| to |tested|.
+    1. [=list/For each=] |record| of |tested|, [=map/set=] |record|'s [=credential record/history=][|context|] to a new [=moderation history record=] whose [=moderation history record/exposure time=] is |now|.
+    1. If |selected| is null, then return null.
+    1. Set |selected|'s [=credential record/in use=] to true.
+    1. Return |selected|.
+
+    Note: A credential counts as tested when it is presented, when it is the largest available during a failed presentation, or when it is unavailable because it is in use for a presentation in another context. Locking every tested credential stops a [=moderator=] from learning a credential's balance by issuing spend challenges with descending amounts in the same context.
+
+</div>
+
+<div algorithm="present a credential">
+To <dfn>present a credential</dfn>, given a [=credential record=] |record|, a [=moderator configuration=] |config|, a [=spend challenge=] |challenge|, an [=origin=] |rpOrigin|, a [=privacy context=] |context|, an [=environment settings object=] |eso|, and an algorithm |processResult| that accepts a [=byte sequence=] embedding a receipt, or failure, perform the following steps. They return nothing. |processResult| is run [=in parallel=].
+
+    1. Let |moderator| be |challenge|'s [=spend challenge/moderator URL=]'s [=url/origin=].
+    1. Let |key| be |record|'s [=credential record/key=].
+    1. Let |presentation| be the result of |key|'s [=credential key/credential type=]'s [=credential type/begin presentation=] given |key|, |record|'s [=credential record/credential=], |challenge|'s [=spend challenge/spend=], |challenge|'s [=spend challenge/max top-up=], and |challenge|'s [=spend challenge/spend context=].
+    1. If |presentation| is failure, then set |record|'s [=credential record/in use=] to false, run |processResult| given failure, and return.
+    1. Let |presentationBytes| and |updateState| be |presentation|'s presentation and update state.
+    1. Let |body| be the result of [=create a presentation request|creating a presentation request=] given |rpOrigin|, |challenge|'s [=spend challenge/spend=], |challenge|'s [=spend challenge/max top-up=], |challenge|'s [=spend challenge/spend context=], and |presentationBytes|.
+    1. [=Perform a moderator request=] given |config|'s [=moderator configuration/present URL=], |body|, "`application/mole-presentation-and-update+json`", "`application/mole-receipt-and-update+json`", |eso|, and the following steps given a [=byte sequence=] or failure |responseBytes|:
+        1. Let |value| be null.
+        1. If |responseBytes| is not failure, then set |value| to the result of [=parse JSON bytes to an Infra value|parsing JSON bytes to an Infra value=] given |responseBytes|, or to null if this throws an exception.
+        1. Let |receipt| be failure.
+        1. If |value| is a [=map=] and |value|["`receipt`"] is a [=string=], then set |receipt| to the result of [=base64url-decode|base64url-decoding=] |value|["`receipt`"].
+        1. If |receipt| is failure, then [=list/remove=] |record| from the [=credential store=][|moderator|]'s [=moderator record/credentials=], run |processResult| given failure, and return.
+        1. Let |pending| be a new [=pending spend record=] whose [=pending spend record/update state=] is |updateState|, [=pending spend record/receipt=] is |receipt|, [=pending spend record/spend=] is |challenge|'s [=spend challenge/spend=], [=pending spend record/max top-up=] is |challenge|'s [=spend challenge/max top-up=], [=pending spend record/spending origin=] is |rpOrigin|, [=pending spend record/spending context=] is |context|, and [=pending spend record/finalize URL=] is |config|'s [=moderator configuration/finalize URL=].
+        1. If |value|["`update`"] [=map/exists=]:
+            1. Let |update| be the result of [=base64url-decode|base64url-decoding=] |value|["`update`"] if it is a [=string=], and failure otherwise.
+            1. [=Apply a credential update=] given |moderator|, |record|, |pending|, and |update|.
+        1. Otherwise, set |record|'s [=credential record/pending spend=] to |pending|.
+        1. Run |processResult| given |receipt|.
+
+</div>
+
+<div algorithm="send a receipt">
+To <dfn>send a receipt</dfn>, given a [=byte sequence=] |receipt|, a [=URL=] |responseURL|, an [=environment settings object=] |eso|, and an algorithm |processResult| that accepts success or failure, perform the following steps. They return nothing. |processResult| is run [=in parallel=].
+
+    1. Let |request| be a new [=request=] whose [=request/method=] is `` `POST` ``, [=request/URL=] is |responseURL|, [=request/header list=] is « (`` `Content-Type` ``, `` `application/mole-receipt` ``) », [=request/body=] is |receipt|, [=request/client=] is |eso|, [=request/origin=] is |responseURL|'s [=url/origin=], [=request/mode=] is "`same-origin`", [=request/credentials mode=] is "`include`", [=request/redirect mode=] is "`error`", [=request/service-workers mode=] is "`none`", [=request/cache mode=] is "`no-store`", and [=request/referrer policy=] is "`no-referrer`".
+    1. [=Fetch=] |request| with <i>[=fetch/useParallelQueue=]</i> set to true and <i>[=fetch/processResponse=]</i> set to the following steps given a [=response=] |response|: if |response| is a [=network error=] or its [=response/status=] is not an [=ok status=], then run |processResult| given failure; otherwise, run |processResult| given success.
+
+</div>
+
+<h3 id=moderation-updates>Updates</h3>
+
+An <dfn>update challenge</dfn> is a [=struct=] with the following
+[=struct/items=], taken from the `Mole-Update` header defined in
+[[!MOLE-MODERATOR]]:
+
+: <dfn for="update challenge">receipt</dfn>
+:: A [=byte sequence=], the receipt of the presentation that the update applies to.
+: <dfn for="update challenge">refund context</dfn>
+:: A [=byte sequence=], passed to the [=moderator=] to determine the update.
+
+<div algorithm="parse an update challenge">
+To <dfn>parse an update challenge</dfn> given a [=response=] |response|, perform the following steps. They return an [=update challenge=] or null.
+
+    1. Let |dict| be the result of [=header list/getting a structured field value=] given `` `Mole-Update` ``, "`dictionary`", and |response|'s [=response/header list=].
+    1. If |dict| is null, then return null.
+    1. If |dict|["`receipt`"] does not [=map/exist=], or |dict|["`receipt`"][0] is not a [=byte sequence=], then return null.
+    1. If |dict|["`refund_context`"] does not [=map/exist=], or |dict|["`refund_context`"][0] is not a [=byte sequence=], then return null.
+    1. Return a new [=update challenge=] whose [=update challenge/receipt=] is |dict|["`receipt`"][0] and [=update challenge/refund context=] is |dict|["`refund_context`"][0].
+
+</div>
+
+<div algorithm="answer an update challenge">
+To <dfn>answer an update challenge</dfn>, given a [=request=] |request| and an [=update challenge=] |challenge|, perform the following steps. They return nothing, updating the [=credential store=].
+
+    1. If |request|'s [=request/client=] is null, then return.
+    1. Let |context| be the result of [=obtain a privacy context|obtaining a privacy context=] given |request|'s [=request/client=].
+    1. Let |rpOrigin| be |request|'s [=request/current URL=]'s [=url/origin=].
+    1. [=map/For each=] |moderator| → |moderatorRecord| of the [=credential store=]:
+        1. [=list/For each=] |record| of |moderatorRecord|'s [=moderator record/credentials=]:
+            1. Let |pending| be |record|'s [=credential record/pending spend=].
+            1. If |pending| is null, then [=iteration/continue=].
+            1. If |pending|'s [=pending spend record/receipt=] is identical to |challenge|'s [=update challenge/receipt=], |pending|'s [=pending spend record/spending origin=] is [=same origin=] with |rpOrigin|, and |pending|'s [=pending spend record/spending context=] is [=privacy context/equal=] to |context|, then [=finalize a receipt=] given |moderator|, |challenge|'s [=update challenge/receipt=], |request|'s [=request/client=], and |challenge|'s [=update challenge/refund context=], and return.
+
+</div>
+
+<div algorithm="finalize a receipt">
+To <dfn>finalize a receipt</dfn>, given a [=moderator=] [=origin=] |moderator|, a [=byte sequence=] |receipt|, an [=environment settings object=] or null |eso|, and an optional [=byte sequence=] |refundContext|, perform the following steps. They return nothing, updating the [=credential store=].
+
+    1. Let |record| and |pending| be null.
+    1. [=Atomically=], perform the following steps:
+        1. If the [=credential store=][|moderator|] does not [=map/exist=], then return.
+        1. Set |record| to the [=credential record=] in the [=credential store=][|moderator|]'s [=moderator record/credentials=] whose [=credential record/pending spend=] is not null and has a [=pending spend record/receipt=] identical to |receipt|. If there is none, then return.
+        1. Set |pending| to |record|'s [=credential record/pending spend=], and set |record|'s [=credential record/pending spend=] to null.
+    1. Let |body| be the result of [=create a finalize request|creating a finalize request=] given |receipt| and, if it is given, |refundContext|.
+    1. [=Perform a moderator request=] given |pending|'s [=pending spend record/finalize URL=], |body|, "`application/mole-finalize+json`", "`application/mole-update`", |eso|, and the following steps given a [=byte sequence=] or failure |responseBytes|:
+        1. [=Apply a credential update=] given |moderator|, |record|, |pending|, and |responseBytes|.
+
+</div>
+
+For any [=moderator=] [=origin=] |moderator| and [=credential record=] |record| in the [=credential store=][|moderator|]'s [=moderator record/credentials=] whose [=credential record/pending spend=] is not null, the user agent may [=finalize a receipt=] given |moderator|, |record|'s [=credential record/pending spend=]'s [=pending spend record/receipt=], and null, for example when no {{Document}} whose [=Document/origin=] is the [=pending spend record/spending origin=] remains open in the [=pending spend record/spending context=].
+
+Issue: Define a deadline after which the user agent must finalize a receipt itself, so that a Relying Party that never sends `Mole-Update` cannot keep a credential [=credential record/in use=] indefinitely. This must not use unpartitioned cookies/sessions.
+
+<div algorithm="apply a credential update">
+To <dfn>apply a credential update</dfn>, given a [=moderator=] [=origin=] |moderator|, a [=credential record=] |record|, a [=pending spend record=] |pending|, and a [=byte sequence=] or failure |update|, perform the following steps. They return nothing, updating the [=credential store=].
+
+    1. Let |key| be |record|'s [=credential record/key=].
+    1. Let |result| be failure.
+    1. If |update| is not failure, then set |result| to the result of |key|'s [=credential key/credential type=]'s [=credential type/finish update=] given |key|, |pending|'s [=pending spend record/update state=], and |update|.
+    1. Let |minimum| be |record|'s [=credential record/balance=] minus |pending|'s [=pending spend record/spend=].
+    1. If |result| is failure, |result|'s balance is less than |minimum|, or |result|'s balance is greater than |minimum| plus |pending|'s [=pending spend record/max top-up=], then [=list/remove=] |record| from the [=credential store=][|moderator|]'s [=moderator record/credentials=] and return.
+    1. Set |record|'s [=credential record/credential=] to |result|'s credential, its [=credential record/balance=] to |result|'s balance, its [=credential record/pending spend=] to null, and its [=credential record/in use=] to false.
+
+</div>
+
+<h3 id=moderation-requests>Moderator requests</h3>
+
+Issue: We need to do one of two things: either (1) rework all of the requests except [=finalize a receipt=] to use a null client and force new connections (including TLS resumption) or (2) rework all of the requests such that they take the appropriate client (or reserved client, shudders) such that they are appropriately partitioned. Option 2 has issues with the client-initiated [=finalize a receipt=], so we will probably need the changes to Fetch for that anyway. But, the increased latency of Option 1 is probably pretty bad. Maybe that's not a bad thing per-se. And the Privacy Considerations in [[MOLE-MODERATOR]] say we need to do that anyway.
+
+<div algorithm="perform a moderator request">
+To <dfn>perform a moderator request</dfn>, given a [=URL=] |url|, a [=byte sequence=] |body|, a [=string=] |mimeType|, a [=string=] |expectedMimeType|, an [=environment settings object=] or null |eso|, and an algorithm |processBody| that accepts a [=byte sequence=] or failure, perform the following steps. They return nothing. |processBody| is run [=in parallel=].
+
+    1. Let |request| be a new [=request=] whose [=request/method=] is `` `POST` ``, [=request/URL=] is |url|, [=request/header list=] is « (`` `Content-Type` ``, |mimeType|, [=isomorphic encode|isomorphically encoded=]), (`` `Accept` ``, |expectedMimeType|, [=isomorphic encode|isomorphically encoded=]) », [=request/body=] is |body|, [=request/client=] is |eso|, [=request/origin=] is |url|'s [=url/origin=], [=request/mode=] is "`same-origin`", [=request/credentials mode=] is "`omit`", [=request/redirect mode=] is "`error`", [=request/service-workers mode=] is "`none`", [=request/cache mode=] is "`no-store`", and [=request/referrer policy=] is "`no-referrer`".
+
+        Note: The [=request/origin=] is the [=moderator=]'s own, rather than |eso|'s, so the request is not a CORS request and does not tell the [=moderator=] which site the user agent is on.
+
+    1. [=Fetch=] |request| with <i>[=fetch/useParallelQueue=]</i> set to true and <i>[=fetch/processResponseConsumeBody=]</i> set to the following steps given a [=response=] |response| and null, failure, or a [=byte sequence=] |bytes|:
+        1. If |response| is a [=network error=], |response|'s [=response/status=] is not an [=ok status=], the result of [=header list/extracting a MIME type=] from |response|'s [=response/header list=] is failure or its [=MIME type/essence=] is not |expectedMimeType|, or |bytes| is not a [=byte sequence=], then run |processBody| given failure and return.
+        1. Run |processBody| given |bytes|.
+
+</div>
 
 Integration {#integration}
 ==========================
 
+
+<h3 id=permissions-policy>Permissions Policy integration</h3>
+
+This specification defines a [=policy-controlled feature=] identified by the string "<code><dfn export>moderated-endorsement</dfn></code>". Its [=policy-controlled feature/default allowlist=] is <code>[=default allowlist/'self'=]</code>.
+
+The feature controls whether the user agent answers spend challenges on responses to requests made by a {{Document}}. It is checked against the {{Document}} that made the request, not against the [=url/origin=] of the request's [=request/URL=], so a {{Document}} that is [=allowed to use=] the feature may use a [=moderator=] on another [=url/origin=], and may send requests to other origins that issue spend challenges.
+
+<div class=example>
+A page can let a cross-origin frame use moderation as follows:
+
+```html
+<iframe allow="moderated-endorsement 'src'" src="https://example.com/embed">
+</iframe>
+```
+</div>
+
 <h3 id=fetch-integration>Fetch integration</h3>
 
-Issue: fetch algorithm monkey-patches
+Each [=request=] has an associated <dfn export for=request>moderation retry flag</dfn>, initially unset.
+
+In [=HTTP-network-or-cache fetch=], insert the following step before the step that handles a [=response/status=] of 401 by prompting the end user for a username and password:
+
+1. [=Handle a non-blocking spend challenge=] given <var ignore>request</var> and <var ignore>response</var>.
+1. If <var ignore>includeCredentials</var> is true, then:
+    1. Let <var ignore>result</var> be the result of [=handling a blocking spend challenge=] given <var ignore>request</var> and <var ignore>response</var>.
+    1. If <var ignore>result</var> is "`declined`", then return <var ignore>response</var>.
+    1. If <var ignore>result</var> is "`answered`", then:
+        1. If <var ignore>fetchParams</var> is [=fetch params/canceled=], then return the [=appropriate network error=] for <var ignore>fetchParams</var>.
+        1. Set <var ignore>request</var>'s [=request/moderation retry flag=].
+        1. Return the result of running [=HTTP-network-or-cache fetch=] given <var ignore>fetchParams</var>.
+
+A [=response=] is a <dfn>blocking spend challenge</dfn> if its [=response/status=] is 401 and its [=response/header list=] contains a `` `WWW-Authenticate` `` header whose auth-scheme is a [=byte-case-insensitive=] match for `` `Mole` ``.
+
+<div algorithm="handle a blocking spend challenge">
+To <dfn export lt="handle a blocking spend challenge|handling a blocking spend challenge">handle a blocking spend challenge</dfn>, given a [=request=] |request| and a [=response=] |response|, perform the following steps. They return null if |response| is not a [=blocking spend challenge=], "`declined`" if the user agent does not answer it, and "`answered`" if |request| should be retried.
+
+    1. If |response| is not a [=blocking spend challenge=], then return null.
+    1. If |request|'s [=request/moderation retry flag=] is set, then return "`declined`".
+    1. Let |challenge| be the result of [=parse a spend challenge|parsing a spend challenge=] given |response| and |request|'s [=request/current URL=].
+    1. If |challenge| is null, or |request| is not [=eligible for moderation=] given |challenge|, then return "`declined`".
+    1. If |request|'s [=request/body=] is not null:
+        1. If |request|'s [=request/body=]'s [=body/source=] is null, then return "`declined`".
+        1. Set |request|'s [=request/body=] to the [=body with type/body=] of the result of [=safely extract|safely extracting=] |request|'s [=request/body=]'s [=body/source=].
+    1. Let |result| be "`pending`".
+    1. [=Answer a spend challenge=] given |request|, |challenge|, and the following step given success or failure |outcome|:
+        1. Set |result| to |outcome|.
+    1. Wait until |result| is not "`pending`".
+    1. If |result| is failure, then return "`declined`".
+    1. Return "`answered`".
+
+</div>
+
+<div algorithm="handle a non-blocking spend challenge">
+To <dfn export>handle a non-blocking spend challenge</dfn>, given a [=request=] |request| and a [=response=] |response|, perform the following steps. They return nothing.
+
+    1. If |response|'s [=response/cache state=] is "`local`", or |response|'s [=response/status=] is a [=redirect status=], then return.
+    1. Let |update| be the result of [=parse an update challenge|parsing an update challenge=] given |response|.
+    1. If |update| is not null, then [=answer an update challenge=] given |request| and |update|.
+    1. If |response| is a [=blocking spend challenge=], then return.
+    1. Let |challenge| be the result of [=parse a spend challenge|parsing a spend challenge=] given |response| and |request|'s [=request/current URL=].
+    1. If |challenge| is null, or |request| is not [=eligible for moderation=] given |challenge|, then return.
+    1. [=Answer a spend challenge=] given |request|, |challenge|, and an algorithm that does nothing.
+
+</div>
+
+In [=HTTP-network-or-cache fetch=], in the step that runs when <var ignore>includeCredentials</var> is true, after the substep that appends a request `` `Cookie` `` header for <var ignore>httpRequest</var>, insert the following substep:
+
+1. [=Append a request `Mole-Spend-Receipt` header=] for <var ignore>httpRequest</var>.
+
+<div algorithm="append a request Mole-Spend-Receipt header">
+To <dfn export>append a request `Mole-Spend-Receipt` header</dfn>, given a [=request=] |request|, perform the following steps. They return nothing.
+
+    1. If |request|'s [=request/client=] is null, then return.
+    1. Let |context| be the result of [=obtain a privacy context|obtaining a privacy context=] given |request|'s [=request/client=].
+    1. Let |origin| be |request|'s [=request/current URL=]'s [=url/origin=].
+    1. [=map/For each=] <var ignore>moderator</var> → |moderatorRecord| of the [=credential store=]:
+        1. [=list/For each=] |record| of |moderatorRecord|'s [=moderator record/credentials=]:
+            1. Let |pending| be |record|'s [=credential record/pending spend=].
+            1. If |pending| is null, then [=iteration/continue=].
+            1. If |pending|'s [=pending spend record/spending origin=] is [=same origin=] with |origin|, and |pending|'s [=pending spend record/spending context=] is [=privacy context/equal=] to |context|, then [=header list/set a structured field value=] given (`` `Mole-Spend-Receipt` ``, «[ "`receipt`" → (|pending|'s [=pending spend record/receipt=], «[ ]») ]») in |request|'s [=request/header list=], and return.
+
+</div>
+
+Issue: Should Mole headers be forbidden? The sidecars are protected
 
 <h3 id=html-integration>HTML integration</h3>
 
 <h4 id=link-tags>Link tags</h4>
 
-Issue: HTML link tag additions
+<h5 id=link-type-client-endorsement>The `client-endorsement` link type</h5>
 
-<h4 id=navigator-activation>Navigator activation</h4>
+<table class=data>
+<thead><tr><th>Link type<th>Effect on <{link}><th>Effect on <{a}> and <{area}><th>Effect on <{form}><th>body-ok</thead>
+<tbody>
+<tr><td><dfn>client-endorsement</dfn><td>[=External resource link|External resource=]<td>not allowed<td>not allowed<td>no
+</tbody>
+</table>
 
-Issue: Adding activation concept to navigator, similar to Attribution
+The [=client-endorsement=] keyword asks the user agent to obtain an <a spec=mole-anchor>endorsement</a> from the page's own [=origin=], acting as an Anchor. The <{link/href}> attribute gives the Anchor's grant URL.
+
+<div class=example>
+An Anchor endorses the user by including the following element in a page, for example after the user signs in:
+
+```html
+<link rel="client-endorsement" href="/mole/endorse">
+```
+</div>
+
+The [=fetch and process the linked resource=] algorithm for [=client-endorsement=] links, given a <{link}> element |el|, is:
+
+    1. If |el|'s <{link/href}> attribute's value is the empty string, then return.
+    1. Let |url| be the result of [=encoding-parsing a URL=] given |el|'s <{link/href}> attribute's value, relative to |el|'s [=Node/node document=].
+    1. If |url| is failure, then return.
+    1. [=Fetch and store an endorsement=] given |url|, |el|'s [=relevant settings object=], and an algorithm that does nothing.
+
+<h5 id=link-type-endorsement-moderator>The `endorsement-moderator` link type</h5>
+
+<table class=data>
+<thead><tr><th>Link type<th>Effect on <{link}><th>Effect on <{a}> and <{area}><th>Effect on <{form}><th>body-ok</thead>
+<tbody>
+<tr><td><dfn>endorsement-moderator</dfn><td>[=External resource link|External resource=]<td>not allowed<td>not allowed<td>no
+</tbody>
+</table>
+
+The [=endorsement-moderator=] keyword names the only [=moderator=] whose spend challenges the user agent answers for requests made by the document and the documents it embeds. Its <{link/href}> attribute gives the URL of that moderator's configuration, as in the `moderator_url` member of a spend challenge. The user agent obtains that configuration when it processes the link, before any spend challenge arrives.
+
+Each {{Window}} has a <dfn export for=Window>declared moderator</dfn>: null, a [=URL=], or "`invalid`", initially null.
+
+The [=fetch and process the linked resource=] algorithm for [=endorsement-moderator=] links, given a <{link}> element |el|, is:
+
+    1. Let |document| be |el|'s [=Node/node document=].
+    1. Let |window| be |el|'s [=relevant global object=].
+    1. If |window|'s [=Window/declared moderator=] is not null, |window|'s [=Window/navigable=] is not a [=top-level traversable=], or |el|'s parent is not |document|'s [=the head element|head element=], then return.
+    1. Let |url| be the result of [=encoding-parsing a URL=] given |el|'s <{link/href}> attribute's value, relative to |document|.
+    1. If |url| is failure, or |url|'s [=url/scheme=] is not "`https`", then set |window|'s [=Window/declared moderator=] to "`invalid`" and return.
+    1. Set |window|'s [=Window/declared moderator=] to |url|.
+    1. [=Fetch a moderator configuration=] given |url|, |el|'s [=relevant settings object=], and an algorithm that does nothing.
+
+<h4 id=sec-moderation-activation>Moderation activation</h4>
+
+Moderation is available to a page only shortly after the user interacts with it, or after the user starts a navigation from the browser UI. This is called <dfn export>moderation activation</dfn>. Once a page answers a spend challenge in that window, it has claimed the activation, and moderation stays available to that page and the frames it embeds until the [=top-level traversable=] navigates to another [=site=]. This is modeled on the activation used by the Attribution API, and uses separate state from [=transient activation=].
+
+Issue: Integrate [=moderation activation=] with the Attribution API's activation, so that the two share one concept. [[ATTRIBUTION]]
+
+Note: This keeps moderation from being used in bounce tracking, where a user is sent through a chain of sites without interacting with them.
+
+Each [=top-level traversable=] has a <dfn export for="top-level traversable">moderation activation claimed flag</dfn>, a boolean, initially false, and a <dfn export for="top-level traversable">moderation activation time</dfn>, null or a [=moment=], initially null.
+
+<div algorithm="claim moderation activation">
+To <dfn export>claim moderation activation</dfn>, given a [=top-level traversable=] |top|, perform the following steps. They return a boolean.
+
+    1. If |top|'s [=top-level traversable/moderation activation claimed flag=] is true, then return true.
+    1. Let |now| be the result of [=coarsen time|coarsening=] the [=wall clock=]'s [=wall clock/unsafe current time=].
+    1. If |top|'s [=top-level traversable/moderation activation time=] is null, or the [=duration from=] it to |now| is not less than the [=moderation activation duration=], then return false.
+    1. Set |top|'s [=top-level traversable/moderation activation time=] to null.
+    1. Set |top|'s [=top-level traversable/moderation activation claimed flag=] to true.
+    1. Return true.
+
+</div>
+
+When a user interaction causes an [=activation triggering input event=] to be fired at a {{Document}} |document|, the user agent must, before dispatching it, set |document|'s [=node navigable=]'s [=navigable/top-level traversable=]'s [=top-level traversable/moderation activation time=] to the result of [=coarsen time|coarsening=] the [=wall clock=]'s [=wall clock/unsafe current time=].
+
+When a [=navigate|navigation=] of a [=/navigable=] |navigable| starts and the [=user navigation involvement=] is "`browser UI`", the user agent must do the same for |navigable|'s [=navigable/top-level traversable=].
+
+When a [=top-level traversable=] |top| is [=navigate|navigated=] and the new {{Document}}'s [=Document/origin=] is not [=/same site=] with the [=document state/initiator origin=] of the navigation, the user agent must set |top|'s [=top-level traversable/moderation activation claimed flag=] to false.
+
+Issue: Turn these into precise hooks in [[HTML]].
 
 
 Security considerations {#security}
